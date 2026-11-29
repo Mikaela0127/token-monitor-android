@@ -44,6 +44,22 @@ data class LimitLayout(
 
     fun withDefaultOrder(): LimitLayout = copy(order = emptyList())
 
+    /**
+     * Applies a drag on Home: [reordered] is the new order of the Home cards' keys. They
+     * fill the places those keys hold in [current] (every provider, in display order),
+     * so providers that are not on Home keep their places.
+     */
+    fun reordered(current: List<LimitProvider>, reordered: List<String>): LimitLayout {
+        val keys = current.map { it.layoutKey() }
+        val moving = reordered.toSet()
+        if (moving.size != reordered.size || !keys.containsAll(moving)) return this
+        val queue = ArrayDeque(reordered)
+        val result = keys.map { key -> if (key in moving) queue.removeFirst() else key }
+        if (result == keys) return this
+        val absent = order.filter { it !in result }
+        return copy(order = result + absent)
+    }
+
     /** The windows a Home card shows for [provider], in the hub's order. */
     fun homeWindows(provider: LimitProvider): List<LimitWindow> {
         val defaults = defaultHomeWindows(provider)

@@ -164,7 +164,7 @@
     <string name="language_zh_tw" translatable="false">繁體中文</string>
     <string name="language_ja" translatable="false">日本語</string>
     <string name="limit_providers_title">Home limits</string>
-    <string name="limit_providers_note">Choose which accounts appear on Home, their order, and which usage windows each card shows. By default the least remaining comes first, with the 5-hour and weekly windows. All limits always lists everything.</string>
+    <string name="limit_providers_note">Choose which accounts appear on Home, their order, and which usage windows each card shows. By default the least remaining comes first, with the 5-hour and weekly windows. You can also long-press a card on Home and drag it. All limits always lists everything.</string>
     <string name="limit_providers_empty">Accounts appear here once the hub reports limits.</string>
     <string name="limit_providers_reset">Restore default order</string>
     <string name="move_up">Move %1$s up</string>
@@ -175,4 +175,8 @@
     <string name="window_daily">Daily</string>
     <string name="window_weekly">Weekly</string>
     <string name="window_billing">Billing period</string>
+    <string name="theme_title">Appearance</string>
+    <string name="theme_system">Follow system</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
 </resources>

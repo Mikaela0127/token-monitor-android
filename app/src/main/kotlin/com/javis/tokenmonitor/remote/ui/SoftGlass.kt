@@ -267,7 +267,15 @@ private class NavGlassBar(context: Context) : LinearLayout(context) {
         val density = resources.displayMetrics.density
         background = GradientDrawable().apply {
             cornerRadius = radius
-            setColor(android.graphics.Color.TRANSPARENT)
+            // HyperOS draws real frosted glass behind the bar. Elsewhere there is no blur,
+            // so a transparent bar lets page text show through; use a near-opaque plate.
+            setColor(
+                when {
+                    HyperOsGlass.supported -> android.graphics.Color.TRANSPARENT
+                    night -> 0xEB1C1C1E.toInt()
+                    else -> 0xF2FFFFFF.toInt()
+                }
+            )
             setStroke((1f * density).toInt().coerceAtLeast(1), if (night) 0x40FFFFFF else 0xE6FFFFFF.toInt())
         }
         HyperOsGlass.attachCapsule(this, radius)
@@ -293,7 +301,14 @@ private class NavGlassBar(context: Context) : LinearLayout(context) {
             val top = paddingTop.toFloat()
             val bottom = (height - paddingBottom).toFloat()
             highlight.cornerRadius = (bottom - top) / 2f
-            highlight.setColor(if (night) 0x38FFFFFF else 0xB8FFFFFF.toInt())
+            highlight.setColor(
+                when {
+                    night -> 0x38FFFFFF
+                    HyperOsGlass.supported -> 0xB8FFFFFF.toInt()
+                    // White on the white plate would vanish; use a light grey instead.
+                    else -> 0x14000000
+                }
+            )
             val left = paddingLeft + highlightX * slot
             highlight.setBounds(left.toInt(), top.toInt(), (left + slot).toInt(), bottom.toInt())
             highlight.draw(canvas)

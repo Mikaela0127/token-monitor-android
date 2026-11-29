@@ -142,6 +142,14 @@ class RemoteViewModel(private val repository: HubRepository) : ViewModel() {
         applyLayout(_state.value.limitLayout.withWindow(provider, window, visible))
     }
 
+    /** A drag on Home finished; [keys] is the new order of the Home cards. */
+    fun reorderHome(keys: List<String>) {
+        val current = _state.value
+        val shown = current.snapshot?.providers.orEmpty().inLayoutOrder(current.limitLayout)
+        val layout = current.limitLayout.reordered(shown, keys)
+        if (layout != current.limitLayout) applyLayout(layout)
+    }
+
     fun resetProviderOrder() {
         val layout = _state.value.limitLayout.withDefaultOrder()
         applyLayout(layout)

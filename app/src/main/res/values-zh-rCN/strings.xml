@@ -160,7 +160,7 @@
     <string name="language_title">语言</string>
     <string name="language_system">跟随系统</string>
     <string name="limit_providers_title">主页额度</string>
-    <string name="limit_providers_note">选择主页显示哪些账号、顺序，以及每张卡片显示哪些用量窗口。默认剩余最少的排在前面，显示 5 小时和每周窗口。「全部额度」始终列出所有内容。</string>
+    <string name="limit_providers_note">选择主页显示哪些账号、顺序，以及每张卡片显示哪些用量窗口。默认剩余最少的排在前面，显示 5 小时和每周窗口。也可以在主页长按卡片上下拖动。「全部额度」始终列出所有内容。</string>
     <string name="limit_providers_empty">Hub 上报额度后，账号会显示在这里。</string>
     <string name="limit_providers_reset">恢复默认顺序</string>
     <string name="move_up">上移 %1$s</string>
@@ -171,4 +171,8 @@
     <string name="window_daily">每日</string>
     <string name="window_weekly">每周</string>
     <string name="window_billing">计费周期</string>
+    <string name="theme_title">外观</string>
+    <string name="theme_system">跟随系统</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
 </resources>

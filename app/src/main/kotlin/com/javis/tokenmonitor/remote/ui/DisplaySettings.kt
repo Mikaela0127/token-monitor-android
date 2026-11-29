@@ -39,26 +39,68 @@ internal fun LanguagePanel(onChanged: () -> Unit) {
     if (!AppLanguage.supported) return
     val context = LocalContext.current
     var selected by remember { mutableStateOf(AppLanguage.current(context)) }
+    ChoicePanel(
+        title = stringResource(R.string.language_title),
+        choices = AppLanguage.entries,
+        selected = selected,
+        label = { languageLabel(it) }
+    ) { choice ->
+        if (AppLanguage.apply(context, choice)) {
+            selected = choice
+            onChanged()
+        }
+    }
+}
+
+/** Light / dark / follow system; hidden before Android 12, where the app follows the system. */
+@Composable
+internal fun ThemePanel(onChanged: () -> Unit) {
+    if (!AppTheme.supported) return
+    val context = LocalContext.current
+    var selected by remember { mutableStateOf(AppTheme.current(context)) }
+    ChoicePanel(
+        title = stringResource(R.string.theme_title),
+        choices = AppTheme.entries,
+        selected = selected,
+        label = { themeLabel(it) }
+    ) { choice ->
+        if (AppTheme.apply(context, choice)) {
+            selected = choice
+            onChanged()
+        }
+    }
+}
+
+@Composable
+private fun themeLabel(choice: AppTheme): String = when (choice) {
+    AppTheme.System -> stringResource(R.string.theme_system)
+    AppTheme.Light -> stringResource(R.string.theme_light)
+    AppTheme.Dark -> stringResource(R.string.theme_dark)
+}
+
+@Composable
+private fun <T> ChoicePanel(
+    title: String,
+    choices: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit
+) {
     GraphitePanel {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.language_title), style = MaterialTheme.typography.titleMedium)
-            AppLanguage.entries.forEach { choice ->
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            choices.forEach { choice ->
                 val active = choice == selected
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = 44.dp)
-                        .clickable(remember { MutableInteractionSource() }, null, role = Role.RadioButton) {
-                            if (AppLanguage.apply(context, choice)) {
-                                selected = choice
-                                onChanged()
-                            }
-                        }
+                        .clickable(remember { MutableInteractionSource() }, null, role = Role.RadioButton) { onSelect(choice) }
                         .padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        languageLabel(choice),
+                        label(choice),
                         color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                         modifier = Modifier.weight(1f)

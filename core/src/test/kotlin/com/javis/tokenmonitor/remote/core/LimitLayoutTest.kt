@@ -144,4 +144,17 @@ class LimitLayoutTest {
         assertEquals(layout, back)
         assertEquals(labels(layout.homeWindows(antigravity)), labels(back.homeWindows(antigravity)))
     }
+
+    @Test
+    fun draggingHomeCardsKeepsOtherProvidersInPlace() {
+        // Display order: codex, gemini, claude, deepseek; gemini is not on Home.
+        val layout = LimitLayout().withVisible("gemini", false)
+        val shown = all.inLayoutOrder(layout)
+        val dragged = layout.reordered(shown, listOf("claude", "codex", "deepseek"))
+        assertEquals(listOf("claude", "gemini", "codex", "deepseek"), ids(all.inLayoutOrder(dragged)))
+        assertEquals(listOf("claude", "codex", "deepseek"), ids(all.arranged(dragged)))
+        // No change, or keys that are not all present, leave the layout alone.
+        assertEquals(layout, layout.reordered(shown, listOf("codex", "claude", "deepseek")))
+        assertEquals(layout, layout.reordered(shown, listOf("claude", "nope")))
+    }
 }

@@ -639,6 +639,7 @@ private fun SettingsScreen(
                 )
             }
             item { LanguagePanel(onLanguageChanged) }
+            item { ThemePanel(onLanguageChanged) }
             item {
                 LimitProvidersPanel(
                     providers = state.snapshot?.providers.orEmpty().inLayoutOrder(state.limitLayout),
@@ -777,8 +778,11 @@ private fun UsagePage(
     val snapshot = state.snapshot
     val period = snapshot?.period(state.period)
     val extra = LocalGraphiteExtraColors.current
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val cardDrag = rememberHomeCardDrag(listState, model::reorderHome)
     LazyColumn(
         Modifier.fillMaxSize(),
+        state = listState,
         contentPadding = pageContentPadding(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -834,16 +838,22 @@ private fun UsagePage(
                 }
             }
             // One card per Home provider, with the windows chosen for it in Settings.
-            val homeCards = snapshot.providers.arranged(state.limitLayout)
+            // Long-press a card and drag it to reorder; the drag keeps its own order meanwhile.
+            val cardsByKey = snapshot.providers.arranged(state.limitLayout)
                 .map { provider -> provider to state.limitLayout.homeWindows(provider) }
                 .filter { (_, windows) -> windows.isNotEmpty() }
+                .associateBy { (provider, _) -> provider.layoutKey() }
+            val homeKeys = cardsByKey.keys.toList()
+            val homeCards = cardDrag.displayed(homeKeys).mapNotNull(cardsByKey::get)
             if (homeCards.isEmpty()) {
                 val nothingChosen = snapshot.providers.isNotEmpty()
                 val empty = if (nothingChosen) R.string.limits_all_hidden else R.string.empty_limits
                 item { Text(stringResource(empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             } else {
-                items(homeCards, key = { (provider, _) -> "home:${provider.layoutKey()}" }) { (provider, windows) ->
-                    GraphitePanel {
+                items(homeCards, key = { (provider, _) -> HomeCardDrag.itemKey(provider.layoutKey()) }) { (provider, windows) ->
+                    val key = provider.layoutKey()
+                    val placement = if (cardDrag.draggingKey == key) Modifier else Modifier.animateItem()
+                    GraphitePanel(Modifier.fillMaxWidth().then(placement).homeCardDrag(cardDrag, key, homeKeys)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(providerName(provider.provider), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
