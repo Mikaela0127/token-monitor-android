@@ -249,9 +249,9 @@ class HubRepository(
      * newest layout, whichever write runs last.
      */
     fun updateLimitLayout(transform: (LimitLayout) -> LimitLayout) {
-        val before = _limitLayout.value
-        _limitLayout.update(transform)
-        if (_limitLayout.value == before) return
+        var changed = false
+        _limitLayout.update { current -> transform(current).also { changed = it != current } }
+        if (!changed) return
         scope.launch {
             layoutSaveMutex.withLock {
                 val latest = _limitLayout.value

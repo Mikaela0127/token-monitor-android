@@ -64,19 +64,20 @@ abstract class EnglishStrings : DefaultTask() {
     fun generate() {
         val target = outputDir.get().dir("values-en").asFile
         target.mkdirs()
-        // Untranslatable strings (language names) stay only in res/values.
+        // Untranslatable strings (language names) stay only in res/values. This line filter
+        // assumes each translatable="false" entry sits on one line, as they do today.
         val lines = source.get().asFile.readLines().filterNot { "translatable=\"false\"" in it }
         target.resolve("strings.xml").writeText(lines.joinToString("\n", postfix = "\n"))
     }
 }
 
-val englishStrings = tasks.register<EnglishStrings>("englishStrings") {
-    source.set(layout.projectDirectory.file("src/main/res/values/strings.xml"))
-}
-
 androidComponents {
     onVariants { variant ->
-        variant.sources.res?.addGeneratedSourceDirectory(englishStrings, EnglishStrings::outputDir)
+        // One task per variant: AGP gives each variant's generated folder its own path.
+        val task = tasks.register<EnglishStrings>("englishStrings${variant.name.replaceFirstChar(Char::uppercase)}") {
+            source.set(layout.projectDirectory.file("src/main/res/values/strings.xml"))
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(task, EnglishStrings::outputDir)
     }
 }
 

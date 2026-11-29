@@ -62,21 +62,23 @@ internal class HomeCardDrag(
         // Swapping changes [order] at once but the layout only on the next frame. Until the
         // laid-out cards match [order], positions are stale, so only move the card.
         val laidOut = cards.map { (it.key as String).removePrefix(PREFIX) }
-        if (laidOut != order.filter { it in laidOut }) return
-        val current = cards.firstOrNull { it.key == itemKey(key) } ?: return
+        // Compare only the cards both lists know, so a card added or removed by a live
+        // update does not block swapping for the rest of the drag.
+        if (laidOut.filter { it in order } != order.filter { it in laidOut }) return
+        val position = laidOut.indexOf(key)
+        if (position < 0) return
+        val current = cards[position]
         val top = current.offset + offset
         val middle = top + current.size / 2f
-        val from = order.indexOf(key)
-        // Swap only with a neighbour in the direction of travel, once the dragged card's
-        // middle passes that card's middle. Comparing middles (not "inside its bounds")
-        // keeps a short card dragged over a tall one from swapping back and forth.
+        // Swap only with the laid-out neighbour in the direction of travel, once the dragged
+        // card's middle passes that card's middle. Comparing middles (not "inside its
+        // bounds") keeps a short card dragged over a tall one from swapping back and forth.
         val target = when {
-            dy > 0 -> cards.firstOrNull { order.indexOf((it.key as String).removePrefix(PREFIX)) == from + 1 }
-                ?.takeIf { middle > it.offset + it.size / 2f }
-            dy < 0 -> cards.firstOrNull { order.indexOf((it.key as String).removePrefix(PREFIX)) == from - 1 }
-                ?.takeIf { middle < it.offset + it.size / 2f }
+            dy > 0 -> cards.getOrNull(position + 1)?.takeIf { middle > it.offset + it.size / 2f }
+            dy < 0 -> cards.getOrNull(position - 1)?.takeIf { middle < it.offset + it.size / 2f }
             else -> null
         } ?: return
+        val from = order.indexOf(key)
         val to = order.indexOf((target.key as String).removePrefix(PREFIX))
         if (from < 0 || to < 0) return
         // LazyColumn keeps the first visible item's key in place; if that item moves, the
