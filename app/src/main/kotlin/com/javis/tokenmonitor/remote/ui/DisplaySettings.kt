@@ -269,20 +269,51 @@ private fun MoveButton(glyph: String, description: String, enabled: Boolean, onC
 internal fun providerLabel(provider: LimitProvider): String =
     listOf(providerName(provider.provider), provider.planLabel).filter { it.isNotBlank() }.joinToString(" · ")
 
-/** Asks before pairing with the hub a `tokenmonitor://pair` link names. */
+/**
+ * Asks before pairing with the hub a `tokenmonitor://pair` link names. The address the
+ * phone will connect to sits on its own line, left-to-right and monospace, apart from
+ * the name the link supplies, so text in the name cannot reorder, imitate or cover it.
+ */
 @Composable
 internal fun PairLinkConfirm(raw: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    val link = androidx.compose.runtime.remember(raw) { com.javis.tokenmonitor.remote.core.parsePairLink(raw) }
+    val link = remember(raw) { com.javis.tokenmonitor.remote.core.parsePairLink(raw) }
     if (link == null) {
         // Not a valid link: nothing to confirm; drop it.
         androidx.compose.runtime.LaunchedEffect(raw) { onDismiss() }
         return
     }
+    // One pairing per link, even if Pair is tapped twice before the dialog closes.
+    var confirmed by remember(raw) { mutableStateOf(false) }
+    val name = link.hubName.ifBlank { "Token Monitor" }
+    val label = MaterialTheme.typography.labelMedium
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.pair_confirm_title)) },
-        text = { Text(stringResource(R.string.pair_confirm_body, link.hubName.ifBlank { "Token Monitor" }.let { if (it.length > 40) it.take(39) + "…" else it }, "${link.host}:${link.port}")) },
-        confirmButton = { QuietAction(stringResource(R.string.pair_action), onConfirm, emphasis = true) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.pair_confirm_body))
+                Text(stringResource(R.string.pair_confirm_name), style = label, modifier = Modifier.padding(top = 8.dp))
+                // First-strong isolate: the name's own direction stays inside it.
+                Text("\u2068$name\u2069", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.pair_confirm_address), style = label, modifier = Modifier.padding(top = 8.dp))
+                Text(
+                    "${link.host}:${link.port}",
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        textDirection = androidx.compose.ui.text.style.TextDirection.Ltr
+                    )
+                )
+            }
+        },
+        confirmButton = {
+            QuietAction(stringResource(R.string.pair_action), {
+                if (!confirmed) {
+                    confirmed = true
+                    onConfirm()
+                }
+            }, emphasis = true)
+        },
         dismissButton = { QuietAction(stringResource(R.string.cancel), onDismiss) }
     )
 }

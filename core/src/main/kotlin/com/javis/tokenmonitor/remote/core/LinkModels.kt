@@ -196,17 +196,42 @@ fun discoveryFromService(
 
 /** Bounds an already-decoded name for display. */
 fun cleanDisplayName(raw: String): String? {
-    // Control and format characters (bidi overrides, zero-width marks) could reorder or
-    // hide text next to the name, e.g. the address in the pairing confirmation.
-    val visible = raw.map { c ->
+    // Walks code points, so characters outside the BMP (tag characters, emoji) are judged
+    // whole. Control and format characters (bidi overrides, zero-width and tag marks) and
+    // lone surrogates are dropped; every kind of space (no-break, Braille blank included)
+    // becomes one plain space; combining marks are capped at two per character, so a
+    // name cannot stack marks over neighbouring lines (e.g. the pairing address).
+    val out = StringBuilder()
+    var marks = 0
+    var count = 0
+    var i = 0
+    while (i < raw.length && count < 60) {
+        val cp = raw.codePointAt(i)
+        i += Character.charCount(cp)
+        val type = Character.getType(cp)
         when {
-            c.isISOControl() || Character.isWhitespace(c) -> ' '
-            Character.getType(c) == Character.FORMAT.toInt() -> null
-            else -> c
+            type == Character.FORMAT.toInt() || type == Character.SURROGATE.toInt() -> continue
+            Character.isISOControl(cp) || Character.isWhitespace(cp) || Character.isSpaceChar(cp) || cp == 0x2800 -> {
+                if (out.isNotEmpty() && out.last() != ' ') {
+                    out.append(' ')
+                    count += 1
+                }
+                marks = 0
+            }
+            type == Character.NON_SPACING_MARK.toInt() || type == Character.ENCLOSING_MARK.toInt() -> {
+                if (marks < 2 && out.isNotEmpty() && out.last() != ' ') {
+                    out.appendCodePoint(cp)
+                    marks += 1
+                }
+            }
+            else -> {
+                out.appendCodePoint(cp)
+                count += 1
+                marks = 0
+            }
         }
-    }.filterNotNull().joinToString("")
-    val single = visible.replace(Regex(" {2,}"), " ").trim()
-    return single.take(60).takeIf { it.isNotEmpty() }
+    }
+    return out.toString().trim().takeIf { it.isNotEmpty() }
 }
 
 /**

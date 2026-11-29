@@ -9,10 +9,15 @@ import okhttp3.Call
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Dns
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import java.io.IOException
+import java.net.InetAddress
+import java.net.Proxy
 import java.util.concurrent.TimeUnit
 
 /** Raised instead of sending the credential where [CredentialPolicy] does not allow it. */
@@ -29,12 +34,47 @@ private fun checkedUrl(method: String, url: String, credential: Boolean): HttpUr
     return parsed
 }
 
+/**
+ * Runs once the connection is open and before the request is written. A request that
+ * carries the credential over plain http goes out only if the connection reached a
+ * local-network address directly (no proxy): the host-name rules in [CredentialPolicy]
+ * trust DNS, this checks where the bytes actually go. OkHttp does not move on to the
+ * host's next address after this refuses one, hence [LocalFirstDns].
+ */
+private object LocalAddressGuard : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        if (!request.isHttps && request.header("Authorization") != null) {
+            val route = chain.connection()?.route()
+            val address = route?.socketAddress?.address
+            val direct = route?.proxy?.type() == Proxy.Type.DIRECT
+            if (!direct || address == null || !CredentialPolicy.isLocalAddress(address.address)) {
+                throw CredentialRefusedException(request.url.redact())
+            }
+        }
+        return chain.proceed(request)
+    }
+}
+
+/**
+ * System DNS with local-network addresses first. A LAN name on a dual-stack network often
+ * resolves to a global IPv6 address before its private IPv4 one; OkHttp connects in order,
+ * so without this a plain-http hub would be refused by [LocalAddressGuard] although it is
+ * reachable locally. Order only: nothing is dropped, so https to public hosts is unchanged.
+ */
+private object LocalFirstDns : Dns {
+    override fun lookup(hostname: String): List<InetAddress> =
+        Dns.SYSTEM.lookup(hostname).sortedByDescending { CredentialPolicy.isLocalAddress(it.address) }
+}
+
 class HubClient {
     private val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .followRedirects(false)
         .followSslRedirects(false)
+        .dns(LocalFirstDns)
+        .addNetworkInterceptor(LocalAddressGuard)
         .build()
 
     /** Shorter timeouts for probing LAN candidates before the last known address answers. */
@@ -49,6 +89,8 @@ class HubClient {
         .callTimeout(0, TimeUnit.MILLISECONDS)
         .followRedirects(false)
         .followSslRedirects(false)
+        .dns(LocalFirstDns)
+        .addNetworkInterceptor(LocalAddressGuard)
         .build()
 
     @Volatile

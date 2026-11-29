@@ -178,5 +178,7 @@
     <string name="failure_insecure">这个 Hub 地址在本地网络之外使用明文 http，因此不会发送密钥。请改成 https。</string>
     <string name="insecure_url">本地网络之外的 Hub 请使用 https://。明文 http 只允许用于本地地址。</string>
     <string name="pair_confirm_title">要与这个 Hub 配对吗？</string>
-    <string name="pair_confirm_body">这个链接要把手机连接到 %1$s（%2$s）。只有当它来自你自己的桌面端时才继续。</string>
+    <string name="pair_confirm_body">这个链接要把手机连接到下面的 Hub。只有当它来自你自己的桌面端时才继续。</string>
+    <string name="pair_confirm_name">名称</string>
+    <string name="pair_confirm_address">地址</string>
 </resources>

@@ -38,6 +38,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.IOException
 
 sealed class ConnectResult {
@@ -110,8 +111,9 @@ class HubRepository(
     @Volatile
     private var foreground = false
 
+    /** The manual hub and its secret, replaced together so readers never see a mixed pair. */
     @Volatile
-    private var secret: String = ""
+    private var manual: HubConfig? = null
 
     @Volatile
     private var failureCount = 0
@@ -137,7 +139,14 @@ class HubRepository(
     init {
         scope.launch {
             val stored = prefs.data.first()
-            secret = secrets.read().orEmpty()
+            // Under the connect lock, re-reading the URL there: a connect that finished
+            // while this load was starting must not be overwritten with the older state.
+            connectMutex.withLock {
+                val storedUrl = prefs.data.first()[RemoteKeys.hubUrl].orEmpty()
+                secrets.bindUnboundSecret(storedUrl)
+                manual = secrets.readFor(storedUrl)?.let { HubConfig(storedUrl, it) }
+                _hubUrl.value = storedUrl
+            }
             val fileSnapshot = SnapshotFile.read(appContext)
             val legacy = stored[RemoteKeys.snapshot]?.let(SnapshotJson::decode)
             val decoded = fileSnapshot ?: legacy
@@ -151,7 +160,6 @@ class HubRepository(
             externalMutex.withLock {
                 if (persistedStamp == null) persistedStamp = decoded?.surfaceStamp()
             }
-            _hubUrl.value = stored[RemoteKeys.hubUrl].orEmpty()
             _islandEnabled.value = stored[RemoteKeys.island] == true
             _limitLayout.value = LimitLayout.decode(
                 stored[RemoteKeys.limitsHidden],
@@ -178,18 +186,29 @@ class HubRepository(
         }
     }
 
+    /**
+     * Runs a change of hub (connect, pair, unpair) one at a time. It first waits for the
+     * initial load: that load takes [connectMutex] itself, and [refresh] (reached from
+     * pairing) waits for it, so taking the lock before it finished could deadlock.
+     */
+    private suspend fun <T> hubChange(block: suspend () -> T): T {
+        ready.first { it }
+        return connectMutex.withLock { block() }
+    }
+
     /** Connects are serialized, so two quick taps cannot interleave their saves. */
-    suspend fun connect(rawUrl: String, secret: String?): ConnectResult = connectMutex.withLock {
+    suspend fun connect(rawUrl: String, secret: String?): ConnectResult = hubChange {
         connectLocked(rawUrl, secret)
     }
 
     private suspend fun connectLocked(rawUrl: String, secret: String?): ConnectResult {
         val url = normalizeHubUrl(rawUrl) ?: return ConnectResult.InvalidUrl
-        if (!CredentialPolicy.transportAllowed(url)) return ConnectResult.InsecureUrl
-        // A blank secret keeps the saved one only for the same hub; a new address needs the
-        // secret typed again, so the saved secret is never sent to a host it was not set for.
-        val effective = secret?.takeIf { it.isNotBlank() }
-            ?: secrets.read().takeIf { url == _hubUrl.value }
+        // Same parser as the HTTP client, so this agrees with what would be sent.
+        val parsed = url.toHttpUrlOrNull() ?: return ConnectResult.InvalidUrl
+        if (!CredentialPolicy.transportAllowed(parsed.scheme, parsed.host)) return ConnectResult.InsecureUrl
+        // A blank secret keeps the saved one only for the hub it was saved for; a new address
+        // needs the secret typed again, so the saved secret never goes to another host.
+        val effective = secret?.takeIf { it.isNotBlank() } ?: secrets.readFor(url)
         if (effective.isNullOrBlank()) return ConnectResult.MissingSecret
         val health = try {
             client.get("$url/api/health", null)
@@ -207,9 +226,11 @@ class HubRepository(
         val outcome = classifyStatsResponse(stats.status, stats.body)
         if (outcome is HubOutcome.Failure) return ConnectResult.Rejected(outcome.failure)
         return try {
-            secrets.write(effective)
+            // The secret store binds secret and URL in one commit; the preference only
+            // mirrors the URL for display, so its failure cannot unbind them.
+            if (!secrets.write(effective, url)) return ConnectResult.StoreFailed("keystore")
+            manual = HubConfig(url, effective)
             prefs.edit { it[RemoteKeys.hubUrl] = url }
-            this.secret = effective
             _hubUrl.value = url
             apply(outcome, forceHistory = true, baseUrl = url)
             if (foreground) restartStream()
@@ -340,19 +361,21 @@ class HubRepository(
         link.setPairingWindow(false)
     }
 
-    suspend fun pairWithCode(code: String, hub: DiscoveredHub?): LinkPairResult {
+    // Pairing, unpairing and manual connects change which hub the app talks to; they run
+    // one at a time so a slow one cannot finish after, and overwrite, a newer one.
+    suspend fun pairWithCode(code: String, hub: DiscoveredHub?): LinkPairResult = hubChange {
         val result = link.pairWithCode(code, hub)
         if (result == LinkPairResult.Paired) onPaired()
-        return result
+        result
     }
 
-    suspend fun pairWithLink(raw: String): LinkPairResult {
+    suspend fun pairWithLink(raw: String): LinkPairResult = hubChange {
         val result = link.pairWithLink(raw)
         if (result == LinkPairResult.Paired) onPaired()
-        return result
+        result
     }
 
-    suspend fun forgetLink() {
+    suspend fun forgetLink() = hubChange {
         link.forgetLink()
         _failure.value = null
         lastLinkRefreshAt = 0L
@@ -391,11 +414,7 @@ class HubRepository(
 
     // ---------------------------------------------------------------- connection
 
-    private fun legacyConfig(): HubConfig? {
-        val url = _hubUrl.value
-        if (url.isBlank() || secret.isBlank()) return null
-        return HubConfig(url, secret)
-    }
+    private fun legacyConfig(): HubConfig? = manual
 
     private fun currentConfigs(): List<HubConfig> =
         if (link.binding.value != null) link.configs() else listOfNotNull(legacyConfig())
@@ -440,10 +459,10 @@ class HubRepository(
                         }
                         if (success) break
                     }
+                    if (!foreground || generation != streamGeneration) break
                     if (!success && configs.isNotEmpty() && refused == configs.size) {
                         apply(HubOutcome.Failure(HubFailure.Insecure))
                     }
-                    if (!foreground || generation != streamGeneration) break
                     if (success) {
                         backoff.reset()
                         delay(RETRY_AFTER_STREAM_MS)

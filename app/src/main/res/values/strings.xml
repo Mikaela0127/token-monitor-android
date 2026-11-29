@@ -182,5 +182,7 @@
     <string name="failure_insecure">This hub address uses plain http outside your local network, so the secret is not sent. Change it to https.</string>
     <string name="insecure_url">Use https:// for a hub outside your local network. Plain http is only allowed for local addresses.</string>
     <string name="pair_confirm_title">Pair with this hub?</string>
-    <string name="pair_confirm_body">The link asks to connect this phone to %1$s at %2$s. Only continue if you opened it from your own desktop.</string>
+    <string name="pair_confirm_body">The link asks to connect this phone to the hub below. Only continue if you opened it from your own desktop.</string>
+    <string name="pair_confirm_name">Name</string>
+    <string name="pair_confirm_address">Address</string>
 </resources>

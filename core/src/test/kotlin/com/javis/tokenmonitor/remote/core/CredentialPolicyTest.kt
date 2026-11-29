@@ -66,4 +66,22 @@ class CredentialPolicyTest {
         assertFalse(CredentialPolicy.isLocalHost("-400::1"))
         assertTrue(CredentialPolicy.isLocalHost("nas"))
     }
+
+    @Test
+    fun connectedAddressCheck() {
+        fun local(host: String) = CredentialPolicy.isLocalAddress(java.net.InetAddress.getByName(host).address)
+        assertTrue(local("192.168.1.5"))
+        assertTrue(local("10.1.2.3"))
+        assertTrue(local("100.100.1.1"))
+        assertTrue(local("127.0.0.1"))
+        assertTrue(local("::1"))
+        assertTrue(local("fd7a:115c:a1e0::1"))
+        assertTrue(local("fe80::1"))
+        assertFalse(local("8.8.8.8"))
+        assertFalse(local("172.32.0.1"))
+        assertFalse(local("100.128.0.1"))
+        assertFalse(local("2001:db8::1"))
+        assertFalse(local("::"))
+        assertFalse(CredentialPolicy.isLocalAddress(ByteArray(0)))
+    }
 }

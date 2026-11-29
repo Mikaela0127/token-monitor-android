@@ -178,5 +178,7 @@
     <string name="failure_insecure">這個 Hub 位址在本地網路之外使用明文 http，因此不會傳送密鑰。請改成 https。</string>
     <string name="insecure_url">本地網路之外的 Hub 請使用 https://。明文 http 只允許用於本地位址。</string>
     <string name="pair_confirm_title">要與這個 Hub 配對嗎？</string>
-    <string name="pair_confirm_body">這個連結要把手機連線到 %1$s（%2$s）。只有在它來自你自己的桌面端時才繼續。</string>
+    <string name="pair_confirm_body">這個連結要把手機連線到下面的 Hub。只有在它來自你自己的桌面端時才繼續。</string>
+    <string name="pair_confirm_name">名稱</string>
+    <string name="pair_confirm_address">位址</string>
 </resources>

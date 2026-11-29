@@ -178,5 +178,7 @@
     <string name="failure_insecure">この Hub のアドレスはローカルネットワーク外で平文の http を使っているため、シークレットを送信しません。https に変更してください。</string>
     <string name="insecure_url">ローカルネットワーク外の Hub には https:// を使ってください。平文の http はローカルアドレスにのみ使えます。</string>
     <string name="pair_confirm_title">この Hub とペアリングしますか？</string>
-    <string name="pair_confirm_body">このリンクは、このスマートフォンを %1$s（%2$s）に接続しようとしています。自分のデスクトップから開いた場合にのみ続けてください。</string>
+    <string name="pair_confirm_body">このリンクは、このスマートフォンを下の Hub に接続しようとしています。自分のデスクトップから開いた場合にのみ続けてください。</string>
+    <string name="pair_confirm_name">名前</string>
+    <string name="pair_confirm_address">アドレス</string>
 </resources>

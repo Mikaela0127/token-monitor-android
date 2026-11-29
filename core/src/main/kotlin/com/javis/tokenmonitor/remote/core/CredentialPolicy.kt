@@ -1,7 +1,5 @@
 package com.javis.tokenmonitor.remote.core
 
-import java.net.URI
-
 /**
  * Where the hub credential may go. The manual shared secret also allows writes on the
  * hub, so the app keeps itself strictly read-only and narrow on the wire:
@@ -52,16 +50,6 @@ object CredentialPolicy {
         else -> false
     }
 
-    /** The same check for a URL string (manual setup), parsed with java.net.URI. */
-    fun transportAllowed(url: String): Boolean {
-        val uri = try {
-            URI(url)
-        } catch (_: Exception) {
-            return false
-        }
-        return transportAllowed(uri.scheme.orEmpty(), uri.host.orEmpty())
-    }
-
     fun isLocalHost(rawHost: String): Boolean {
         var host = rawHost.lowercase().removePrefix("[").removeSuffix("]")
         // One trailing dot is a fully qualified name; more is malformed.
@@ -69,15 +57,7 @@ object CredentialPolicy {
         if (host.isEmpty() || host.endsWith(".")) return false
         if (':' in host) return isLocalIpv6(host)
         val ipv4 = ipv4(host)
-        if (ipv4 != null) {
-            val (a, b) = ipv4
-            return a == 10 || a == 127 ||
-                (a == 172 && b in 16..31) ||
-                (a == 192 && b == 168) ||
-                (a == 169 && b == 254) ||
-                // 100.64.0.0/10: carrier-grade NAT, also Tailscale's address range.
-                (a == 100 && b in 64..127)
-        }
+        if (ipv4 != null) return isLocalIpv4(ipv4.first, ipv4.second)
         // A name made only of digits and dots that is not a valid dotted quad (octal,
         // shorthand, decimal forms) is refused rather than guessed at.
         if (host.all { it.isDigit() || it == '.' }) return false
@@ -88,6 +68,32 @@ object CredentialPolicy {
         if ('.' !in host) return host.all { it.isLetterOrDigit() || it == '-' }
         return LOCAL_SUFFIXES.any { suffix -> host.endsWith(suffix) && host.length > suffix.length }
     }
+
+    /**
+     * The same ranges for the address a plain-http connection actually reached
+     * ([address] is `InetAddress.address`: 4 or 16 bytes). Host-name rules alone trust
+     * DNS; this closes rebinding, search-domain expansion and public names under a
+     * "local" suffix.
+     */
+    fun isLocalAddress(address: ByteArray): Boolean {
+        val b = address.map { it.toInt() and 0xff }
+        return when (b.size) {
+            4 -> isLocalIpv4(b[0], b[1])
+            16 -> {
+                val loopback = b.subList(0, 15).all { it == 0 } && b[15] == 1
+                loopback || (b[0] and 0xfe) == 0xfc || (b[0] == 0xfe && (b[1] and 0xc0) == 0x80)
+            }
+            else -> false
+        }
+    }
+
+    private fun isLocalIpv4(a: Int, b: Int): Boolean =
+        a == 10 || a == 127 ||
+            (a == 172 && b in 16..31) ||
+            (a == 192 && b == 168) ||
+            (a == 169 && b == 254) ||
+            // 100.64.0.0/10: carrier-grade NAT, also Tailscale's address range.
+            (a == 100 && b in 64..127)
 
     /** Loopback, link-local (fe80::/10) and unique-local (fc00::/7) literals only. */
     private fun isLocalIpv6(host: String): Boolean {

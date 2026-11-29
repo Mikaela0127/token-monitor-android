@@ -104,6 +104,13 @@ class DiscoveryRecordTest {
         // Bidi overrides and zero-width marks are dropped; tabs become one space.
         assertEquals("Hub evil", cleanDisplayName("Hub\u202E\u200B\tevil"))
         assertNull(cleanDisplayName("\u202E\u2066"))
+        // No-break and Braille spaces collapse; tag characters (outside the BMP) are dropped.
+        assertEquals("a b", cleanDisplayName("a\u00A0\u00A0\u2800b"))
+        assertEquals("ab", cleanDisplayName("a\uDB40\uDC41b"))
+        // At most two combining marks per character; normal accents survive.
+        assertEquals("e\u0301\u0301", cleanDisplayName("e\u0301\u0301\u0301\u0301"))
+        assertEquals("Café Mac", cleanDisplayName("Café Mac"))
+        assertEquals(60, cleanDisplayName("x".repeat(100))!!.length)
         assertEquals(hubId, hubIdFromInstanceName("tm-$hubId"))
         assertNull(hubIdFromInstanceName("other-$hubId"))
     }
