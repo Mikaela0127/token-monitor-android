@@ -147,7 +147,10 @@ enum class HubFailure {
     Unauthorized,
     SecretRequired,
     HubStopping,
-    Malformed
+    Malformed,
+
+    /** The saved hub address is plain http to a host outside the local network. */
+    Insecure
 }
 
 data class DeviceFreshness(

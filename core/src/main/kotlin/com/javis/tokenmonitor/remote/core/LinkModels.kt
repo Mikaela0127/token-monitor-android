@@ -196,7 +196,16 @@ fun discoveryFromService(
 
 /** Bounds an already-decoded name for display. */
 fun cleanDisplayName(raw: String): String? {
-    val single = raw.replace('\n', ' ').replace('\r', ' ').trim()
+    // Control and format characters (bidi overrides, zero-width marks) could reorder or
+    // hide text next to the name, e.g. the address in the pairing confirmation.
+    val visible = raw.map { c ->
+        when {
+            c.isISOControl() || Character.isWhitespace(c) -> ' '
+            Character.getType(c) == Character.FORMAT.toInt() -> null
+            else -> c
+        }
+    }.filterNotNull().joinToString("")
+    val single = visible.replace(Regex(" {2,}"), " ").trim()
     return single.take(60).takeIf { it.isNotEmpty() }
 }
 

@@ -2,6 +2,7 @@ package com.javis.tokenmonitor.remote.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
+import com.javis.tokenmonitor.remote.core.CredentialPolicy
 import com.javis.tokenmonitor.remote.core.DayUsage
 import com.javis.tokenmonitor.remote.core.DiscoveredHub
 import com.javis.tokenmonitor.remote.core.HubFailure
@@ -43,6 +44,9 @@ sealed class ConnectResult {
     data object Connected : ConnectResult()
     data object InvalidUrl : ConnectResult()
     data object MissingSecret : ConnectResult()
+
+    /** Plain http to a host outside the local network: the secret would cross the internet in clear text. */
+    data object InsecureUrl : ConnectResult()
     data class Rejected(val failure: HubFailure) : ConnectResult()
     data class StoreFailed(val message: String) : ConnectResult()
 }
@@ -55,6 +59,7 @@ class HubRepository(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
     private val externalMutex = Mutex()
+    private val connectMutex = Mutex()
     private val prefs = appContext.remoteDataStore
 
     private val linkStore = LinkStore(appContext, secrets)
@@ -173,9 +178,18 @@ class HubRepository(
         }
     }
 
-    suspend fun connect(rawUrl: String, secret: String?): ConnectResult {
+    /** Connects are serialized, so two quick taps cannot interleave their saves. */
+    suspend fun connect(rawUrl: String, secret: String?): ConnectResult = connectMutex.withLock {
+        connectLocked(rawUrl, secret)
+    }
+
+    private suspend fun connectLocked(rawUrl: String, secret: String?): ConnectResult {
         val url = normalizeHubUrl(rawUrl) ?: return ConnectResult.InvalidUrl
-        val effective = secret?.takeIf { it.isNotBlank() } ?: secrets.read()
+        if (!CredentialPolicy.transportAllowed(url)) return ConnectResult.InsecureUrl
+        // A blank secret keeps the saved one only for the same hub; a new address needs the
+        // secret typed again, so the saved secret is never sent to a host it was not set for.
+        val effective = secret?.takeIf { it.isNotBlank() }
+            ?: secrets.read().takeIf { url == _hubUrl.value }
         if (effective.isNullOrBlank()) return ConnectResult.MissingSecret
         val health = try {
             client.get("$url/api/health", null)
@@ -185,6 +199,8 @@ class HubRepository(
         classifyHealth(health.status, health.body)?.let { return ConnectResult.Rejected(it) }
         val stats = try {
             client.get("$url/api/stats", effective)
+        } catch (_: CredentialRefusedException) {
+            return ConnectResult.InsecureUrl
         } catch (_: IOException) {
             return ConnectResult.Rejected(HubFailure.Unreachable)
         }
@@ -222,6 +238,7 @@ class HubRepository(
         val linked = link.binding.value != null
         _refreshing.value = true
         try {
+            var refused = 0
             for (config in configs) {
                 val raw = try {
                     if (linked) {
@@ -229,6 +246,11 @@ class HubRepository(
                     } else {
                         client.get("${config.baseUrl}/api/stats", config.credential)
                     }
+                } catch (_: CredentialRefusedException) {
+                    // A plain-http address outside the local network: the secret is never
+                    // sent there. Try the next candidate.
+                    refused += 1
+                    continue
                 } catch (_: IOException) {
                     continue
                 }
@@ -236,8 +258,10 @@ class HubRepository(
                 apply(outcome, forceHistory = true, baseUrl = config.baseUrl)
                 return (outcome as? HubOutcome.Failure)?.failure
             }
-            apply(HubOutcome.Failure(HubFailure.Unreachable))
-            return HubFailure.Unreachable
+            // Say "insecure" rather than "unreachable" only when every candidate was refused.
+            val failure = if (refused > 0 && refused == configs.size) HubFailure.Insecure else HubFailure.Unreachable
+            apply(HubOutcome.Failure(failure))
+            return failure
         } finally {
             _refreshing.value = false
         }
@@ -387,6 +411,7 @@ class HubRepository(
                     val configs = currentConfigs()
                     if (configs.isEmpty() && !linked) break
                     var success = false
+                    var refused = 0
                     if (configs.isEmpty()) {
                         apply(HubOutcome.Failure(HubFailure.Unreachable))
                     }
@@ -405,6 +430,8 @@ class HubRepository(
                             events.close()
                             applyJob.cancel()
                             throw error
+                        } catch (_: CredentialRefusedException) {
+                            refused += 1
                         } catch (_: IOException) {
                             // The next candidate (or the next loop) opens the stream again.
                         } finally {
@@ -412,6 +439,9 @@ class HubRepository(
                             applyJob.join()
                         }
                         if (success) break
+                    }
+                    if (!success && configs.isNotEmpty() && refused == configs.size) {
+                        apply(HubOutcome.Failure(HubFailure.Insecure))
                     }
                     if (!foreground || generation != streamGeneration) break
                     if (success) {

@@ -76,7 +76,7 @@
     <string name="all_time">累計</string>
     <string name="settings">設定</string>
     <string name="save">保存</string>
-    <string name="secret_keep">空欄のままにすると保存済みのシークレットを使います</string>
+    <string name="secret_keep">空欄のままにすると、このアドレスで保存済みのシークレットを使います</string>
     <string name="island_title">Xiaomi スーパーアイランド</string>
     <string name="island_body">HyperOS 3 のスーパーアイランドに今日のトークンを表示します。HyperOS 2 ではステータスバーに表示されます。その他のスマートフォンでは通常の通知になります。</string>
     <string name="stale">古いデータ</string>
@@ -175,4 +175,8 @@
     <string name="theme_system">システムに従う</string>
     <string name="theme_light">ライト</string>
     <string name="theme_dark">ダーク</string>
+    <string name="failure_insecure">この Hub のアドレスはローカルネットワーク外で平文の http を使っているため、シークレットを送信しません。https に変更してください。</string>
+    <string name="insecure_url">ローカルネットワーク外の Hub には https:// を使ってください。平文の http はローカルアドレスにのみ使えます。</string>
+    <string name="pair_confirm_title">この Hub とペアリングしますか？</string>
+    <string name="pair_confirm_body">このリンクは、このスマートフォンを %1$s（%2$s）に接続しようとしています。自分のデスクトップから開いた場合にのみ続けてください。</string>
 </resources>

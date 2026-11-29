@@ -76,7 +76,7 @@
     <string name="all_time">累計</string>
     <string name="settings">設定</string>
     <string name="save">儲存</string>
-    <string name="secret_keep">留空則繼續使用已儲存的密鑰</string>
+    <string name="secret_keep">留空則繼續使用這個位址已儲存的密鑰</string>
     <string name="island_title">小米超級島</string>
     <string name="island_body">在澎湃 OS 3 的超級島上顯示今日 token。澎湃 OS 2 顯示在狀態列。其他手機顯示為一般通知。</string>
     <string name="stale">已過時</string>
@@ -175,4 +175,8 @@
     <string name="theme_system">跟隨系統</string>
     <string name="theme_light">淺色</string>
     <string name="theme_dark">深色</string>
+    <string name="failure_insecure">這個 Hub 位址在本地網路之外使用明文 http，因此不會傳送密鑰。請改成 https。</string>
+    <string name="insecure_url">本地網路之外的 Hub 請使用 https://。明文 http 只允許用於本地位址。</string>
+    <string name="pair_confirm_title">要與這個 Hub 配對嗎？</string>
+    <string name="pair_confirm_body">這個連結要把手機連線到 %1$s（%2$s）。只有在它來自你自己的桌面端時才繼續。</string>
 </resources>

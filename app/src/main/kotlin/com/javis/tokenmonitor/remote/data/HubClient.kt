@@ -1,15 +1,33 @@
 package com.javis.tokenmonitor.remote.data
 
+import com.javis.tokenmonitor.remote.core.CredentialPolicy
 import com.javis.tokenmonitor.remote.core.HubOutcome
 import com.javis.tokenmonitor.remote.core.SseBuffer
 import com.javis.tokenmonitor.remote.core.classifySse
 import com.javis.tokenmonitor.remote.core.classifyStatsResponse
 import okhttp3.Call
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
 import java.util.concurrent.TimeUnit
+
+/** Raised instead of sending the credential where [CredentialPolicy] does not allow it. */
+class CredentialRefusedException(url: String) : IOException("credential not sent to $url")
+
+/** Parses once with OkHttp and checks that same parse, so check and request agree. */
+private fun checkedUrl(method: String, url: String, credential: Boolean): HttpUrl {
+    val parsed = url.toHttpUrlOrNull() ?: throw IOException("invalid url")
+    if (credential) {
+        val allowed = parsed.username.isEmpty() && parsed.password.isEmpty() &&
+            CredentialPolicy.mayCarryCredential(method, parsed.scheme, parsed.host, parsed.pathSegments)
+        if (!allowed) throw CredentialRefusedException(url)
+    }
+    return parsed
+}
 
 class HubClient {
     private val http = OkHttpClient.Builder()
@@ -54,7 +72,7 @@ class HubClient {
         secret: String?
     ): Raw {
         val builder = Request.Builder()
-            .url(url)
+            .url(checkedUrl(method, url, !secret.isNullOrEmpty()))
             .header("Accept", "application/json")
             .header("User-Agent", USER_AGENT)
         if (!secret.isNullOrEmpty()) builder.header("Authorization", "Bearer $secret")
@@ -73,7 +91,7 @@ class HubClient {
 
     fun stream(url: String, secret: String, onEvent: (HubOutcome) -> Unit) {
         val request = Request.Builder()
-            .url(url)
+            .url(checkedUrl("GET", url, credential = true))
             .header("Accept", "text/event-stream")
             .header("Authorization", "Bearer $secret")
             .header("x-token-monitor-stream", "2")

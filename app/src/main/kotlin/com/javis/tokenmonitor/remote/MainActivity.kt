@@ -36,7 +36,9 @@ class MainActivity : ComponentActivity() {
 
     private fun readPairIntent(intent: Intent?) {
         val data = intent?.data ?: return
-        if (data.scheme?.lowercase() == "tokenmonitor") {
+        // While a pairing confirmation is open, a second link must not replace the one
+        // the user is reading.
+        if (data.scheme?.lowercase() == "tokenmonitor" && pairIntent.value == null) {
             pairIntent.value = data.toString()
         }
     }

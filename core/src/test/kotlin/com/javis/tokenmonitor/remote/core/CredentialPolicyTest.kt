@@ -1,0 +1,69 @@
+package com.javis.tokenmonitor.remote.core
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CredentialPolicyTest {
+    // Mirrors what HubClient passes from OkHttp's HttpUrl.
+    private fun CredentialPolicy.mayCarryCredential(method: String, url: String): Boolean {
+        val uri = java.net.URI(url)
+        val segments = uri.path.orEmpty().split('/').drop(1)
+        return mayCarryCredential(method, uri.scheme, uri.host.orEmpty().removePrefix("[").removeSuffix("]"), segments)
+    }
+
+    @Test
+    fun readEndpointsOverHttpsCarryTheCredential() {
+        assertTrue(CredentialPolicy.mayCarryCredential("GET", "https://hub.example.com/api/stats"))
+        assertTrue(CredentialPolicy.mayCarryCredential("GET", "https://hub.example.com/api/stats/stream"))
+        assertTrue(CredentialPolicy.mayCarryCredential("GET", "https://hub.example.com/api/history"))
+        assertTrue(CredentialPolicy.mayCarryCredential("GET", "https://example.com/tm/api/stats"))
+    }
+
+    @Test
+    fun writesAndOtherPathsNeverCarryIt() {
+        assertFalse(CredentialPolicy.mayCarryCredential("POST", "https://hub.example.com/api/stats"))
+        assertFalse(CredentialPolicy.mayCarryCredential("POST", "https://hub.example.com/api/ingest"))
+        assertFalse(CredentialPolicy.mayCarryCredential("PUT", "https://hub.example.com/api/subscriptions"))
+        assertFalse(CredentialPolicy.mayCarryCredential("DELETE", "https://hub.example.com/api/devices/x"))
+        assertFalse(CredentialPolicy.mayCarryCredential("GET", "https://hub.example.com/api/devices"))
+        assertFalse(CredentialPolicy.mayCarryCredential("GET", "https://hub.example.com/api/subscriptions"))
+        assertFalse(CredentialPolicy.mayCarryCredential("GET", "https://hub.example.com/"))
+    }
+
+    @Test
+    fun plainHttpOnlyToLocalHosts() {
+        assertFalse(CredentialPolicy.mayCarryCredential("GET", "http://hub.example.com/api/stats"))
+        assertFalse(CredentialPolicy.mayCarryCredential("GET", "http://203.0.113.7:17321/api/stats"))
+        assertTrue(CredentialPolicy.mayCarryCredential("GET", "http://192.168.1.5:17321/api/stats"))
+        assertTrue(CredentialPolicy.mayCarryCredential("GET", "http://10.0.0.2:17321/api/stats"))
+        assertTrue(CredentialPolicy.mayCarryCredential("GET", "http://172.20.1.1:17321/api/stats"))
+        assertTrue(CredentialPolicy.mayCarryCredential("GET", "http://100.101.102.103:17321/api/stats"))
+        assertTrue(CredentialPolicy.mayCarryCredential("GET", "http://studio-mac.local:17321/api/stats"))
+        assertTrue(CredentialPolicy.mayCarryCredential("GET", "http://[fd00::1]:17321/api/stats"))
+        assertFalse(CredentialPolicy.mayCarryCredential("GET", "ftp://192.168.1.5/api/stats"))
+    }
+
+    @Test
+    fun localHostDetection() {
+        assertTrue(CredentialPolicy.isLocalHost("localhost"))
+        assertTrue(CredentialPolicy.isLocalHost("127.0.0.1"))
+        assertTrue(CredentialPolicy.isLocalHost("[::1]"))
+        assertTrue(CredentialPolicy.isLocalHost("fe80::1"))
+        assertTrue(CredentialPolicy.isLocalHost("box.home.arpa"))
+        assertTrue(CredentialPolicy.isLocalHost("mac.tail1234.ts.net"))
+        assertFalse(CredentialPolicy.isLocalHost("172.32.0.1"))
+        assertFalse(CredentialPolicy.isLocalHost("100.128.0.1"))
+        assertFalse(CredentialPolicy.isLocalHost("192.168.1"))
+        assertFalse(CredentialPolicy.isLocalHost("local.example.com"))
+        assertFalse(CredentialPolicy.isLocalHost("2001:db8::1"))
+        assertFalse(CredentialPolicy.isLocalHost(""))
+        // Numeric forms the resolver would turn into a public address.
+        assertFalse(CredentialPolicy.isLocalHost("0x08080808"))
+        assertFalse(CredentialPolicy.isLocalHost("0x7f000001"))
+        assertFalse(CredentialPolicy.isLocalHost("0x08.8.8.8"))
+        assertFalse(CredentialPolicy.isLocalHost("134744072"))
+        assertFalse(CredentialPolicy.isLocalHost("-400::1"))
+        assertTrue(CredentialPolicy.isLocalHost("nas"))
+    }
+}

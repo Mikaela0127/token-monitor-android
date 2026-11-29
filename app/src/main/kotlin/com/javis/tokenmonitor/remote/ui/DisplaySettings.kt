@@ -268,3 +268,21 @@ private fun MoveButton(glyph: String, description: String, enabled: Boolean, onC
 /** "Codex · Plus"; the plan tells two accounts of one provider apart. */
 internal fun providerLabel(provider: LimitProvider): String =
     listOf(providerName(provider.provider), provider.planLabel).filter { it.isNotBlank() }.joinToString(" · ")
+
+/** Asks before pairing with the hub a `tokenmonitor://pair` link names. */
+@Composable
+internal fun PairLinkConfirm(raw: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val link = androidx.compose.runtime.remember(raw) { com.javis.tokenmonitor.remote.core.parsePairLink(raw) }
+    if (link == null) {
+        // Not a valid link: nothing to confirm; drop it.
+        androidx.compose.runtime.LaunchedEffect(raw) { onDismiss() }
+        return
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.pair_confirm_title)) },
+        text = { Text(stringResource(R.string.pair_confirm_body, link.hubName.ifBlank { "Token Monitor" }.let { if (it.length > 40) it.take(39) + "…" else it }, "${link.host}:${link.port}")) },
+        confirmButton = { QuietAction(stringResource(R.string.pair_action), onConfirm, emphasis = true) },
+        dismissButton = { QuietAction(stringResource(R.string.cancel), onDismiss) }
+    )
+}

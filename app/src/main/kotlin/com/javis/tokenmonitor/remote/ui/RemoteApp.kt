@@ -142,11 +142,17 @@ fun RemoteApp(
     onPairIntentConsumed: () -> Unit = {}
 ) {
     val state by model.state.collectAsStateWithLifecycle()
-    LaunchedEffect(pairIntent) {
-        if (pairIntent != null) {
-            model.pairWithLink(pairIntent)
-            onPairIntentConsumed()
-        }
+    // A tokenmonitor://pair link can come from any web page or message, so ask before
+    // switching this phone to the hub it names.
+    if (pairIntent != null) {
+        PairLinkConfirm(
+            raw = pairIntent,
+            onConfirm = {
+                model.pairWithLink(pairIntent)
+                onPairIntentConsumed()
+            },
+            onDismiss = onPairIntentConsumed
+        )
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, model) {
@@ -1739,6 +1745,7 @@ private fun failureMessage(failure: HubFailure?): String? = when (failure) {
     HubFailure.SecretRequired -> stringResource(R.string.failure_secret_required)
     HubFailure.HubStopping -> stringResource(R.string.failure_stopping)
     HubFailure.Malformed -> stringResource(R.string.failure_malformed)
+    HubFailure.Insecure -> stringResource(R.string.failure_insecure)
 }
 
 @Composable
@@ -1746,6 +1753,7 @@ private fun connectMessage(result: ConnectResult?): String? = when (result) {
     null, ConnectResult.Connected -> null
     ConnectResult.InvalidUrl -> stringResource(R.string.invalid_url)
     ConnectResult.MissingSecret -> stringResource(R.string.missing_secret)
+    ConnectResult.InsecureUrl -> stringResource(R.string.insecure_url)
     is ConnectResult.Rejected -> failureMessage(result.failure)
     is ConnectResult.StoreFailed -> stringResource(R.string.store_failed)
 }

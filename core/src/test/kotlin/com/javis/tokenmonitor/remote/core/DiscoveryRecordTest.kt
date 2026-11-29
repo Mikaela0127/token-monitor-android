@@ -101,6 +101,9 @@ class DiscoveryRecordTest {
         assertNull(normalizeHubId("zzzzzzzzzzzzzzzz"))
         assertEquals("One line", displayName("One%0Aline"))
         assertNull(displayName("   "))
+        // Bidi overrides and zero-width marks are dropped; tabs become one space.
+        assertEquals("Hub evil", cleanDisplayName("Hub\u202E\u200B\tevil"))
+        assertNull(cleanDisplayName("\u202E\u2066"))
         assertEquals(hubId, hubIdFromInstanceName("tm-$hubId"))
         assertNull(hubIdFromInstanceName("other-$hubId"))
     }
