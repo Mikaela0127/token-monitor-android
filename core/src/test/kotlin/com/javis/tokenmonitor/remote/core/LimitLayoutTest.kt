@@ -67,7 +67,9 @@ class LimitLayoutTest {
         val layout = LimitLayout(order = listOf("gemini", "claude", "codex"))
         val now = listOf(claude, codex)
         val moved = layout.moved(now.inLayoutOrder(layout), "codex", -1)
-        assertEquals(listOf("codex", "claude", "gemini"), moved.order)
+        assertEquals(listOf("gemini", "codex", "claude"), moved.order)
+        // The same holds for a drag on Home.
+        assertEquals(listOf("gemini", "codex", "claude"), layout.reordered(now.inLayoutOrder(layout), listOf("codex", "claude")).order)
     }
 
     @Test
@@ -156,5 +158,25 @@ class LimitLayoutTest {
         // No change, or keys that are not all present, leave the layout alone.
         assertEquals(layout, layout.reordered(shown, listOf("codex", "claude", "deepseek")))
         assertEquals(layout, layout.reordered(shown, listOf("claude", "nope")))
+    }
+
+    @Test
+    fun separatorsInHubTextDoNotBreakStoredKeys() {
+        val odd = LimitProvider(
+            provider = "x", status = "ok", stale = false, planLabel = "", accountKey = "a\nb",
+            windows = listOf(LimitWindow(label = "five\nhour", kind = "daily", usedPercent = 1.0))
+        )
+        val layout = LimitLayout().withWindow(odd, odd.windows[0], false)
+        val back = LimitLayout.decode(null, null, LimitLayout.encodeWindowsShown(layout), LimitLayout.encodeWindowsHidden(layout))
+        assertEquals(layout, back)
+        assertEquals(emptyList<LimitWindow>(), back.homeWindows(odd))
+    }
+
+    @Test
+    fun homeSnapshotKeepsOnlyChosenWindows() {
+        val layout = LimitLayout().withWindow(antigravity, antigravity.windows[0], false)
+        val snapshot = StatsSnapshot(providers = listOf(antigravity, monthlyOnly)).withLimitLayout(layout.withVisible("codex", false))
+        assertEquals(listOf("antigravity"), snapshot.providers.map { it.provider })
+        assertEquals(listOf("Gemini weekly", "Claude/GPT 5-hour", "Claude/GPT weekly"), snapshot.providers[0].windows.map { it.label })
     }
 }

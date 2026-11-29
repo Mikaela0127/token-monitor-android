@@ -21,7 +21,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -95,7 +98,13 @@ private fun <T> ChoicePanel(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = 44.dp)
-                        .clickable(remember { MutableInteractionSource() }, null, role = Role.RadioButton) { onSelect(choice) }
+                        // selectable (not clickable) so TalkBack announces the selected state.
+                        .selectable(
+                            selected = active,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.RadioButton
+                        ) { onSelect(choice) }
                         .padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -105,7 +114,14 @@ private fun <T> ChoicePanel(
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                         modifier = Modifier.weight(1f)
                     )
-                    if (active) Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                    if (active) {
+                        Text(
+                            "✓",
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.clearAndSetSemantics {}
+                        )
+                    }
                 }
             }
         }
@@ -169,7 +185,7 @@ internal fun LimitProvidersPanel(
                     MoveButton("↓", stringResource(R.string.move_down, name), enabled = index < providers.lastIndex) { onMove(key, 1) }
                     androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
                     val showLabel = stringResource(R.string.show_provider, name)
-                    androidx.compose.foundation.layout.Box(Modifier.semantics { contentDescription = showLabel }) {
+                    androidx.compose.foundation.layout.Box(Modifier.semantics(mergeDescendants = true) { contentDescription = showLabel }) {
                         GlassSwitch(!layout.isHidden(provider)) { visible -> onVisible(key, visible) }
                     }
                 }
@@ -197,14 +213,20 @@ private fun WindowChoice(label: String, checked: Boolean, onChange: (Boolean) ->
         Modifier
             .fillMaxWidth()
             .heightIn(min = 44.dp)
-            .clickable(remember { MutableInteractionSource() }, null, role = Role.Checkbox) { onChange(!checked) }
+            .toggleable(
+                value = checked,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Checkbox,
+                onValueChange = onChange
+            )
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             if (checked) "☑" else "☐",
             color = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(28.dp)
+            modifier = Modifier.width(28.dp).clearAndSetSemantics {}
         )
         Text(
             label,
@@ -219,7 +241,7 @@ private fun WindowChoice(label: String, checked: Boolean, onChange: (Boolean) ->
 internal fun windowLabel(window: LimitWindow): String {
     val label = window.label.ifBlank { window.kind }
     if (!label.equals(window.kind, ignoreCase = true)) return label
-    return when (window.kind) {
+    return when (window.kind.lowercase()) {
         "session" -> stringResource(R.string.window_session)
         "daily" -> stringResource(R.string.window_daily)
         "weekly" -> stringResource(R.string.window_weekly)

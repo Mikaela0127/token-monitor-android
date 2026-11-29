@@ -36,10 +36,7 @@ data class LimitLayout(
         val to = (from + delta).coerceIn(0, keys.lastIndex)
         if (to == from) return this
         keys.add(to, keys.removeAt(from))
-        // Keep keys of providers the hub does not report right now, so their place
-        // survives a temporary absence.
-        val absent = order.filter { it !in keys }
-        return copy(order = keys + absent)
+        return pinned(keys)
     }
 
     fun withDefaultOrder(): LimitLayout = copy(order = emptyList())
@@ -56,8 +53,19 @@ data class LimitLayout(
         val queue = ArrayDeque(reordered)
         val result = keys.map { key -> if (key in moving) queue.removeFirst() else key }
         if (result == keys) return this
-        val absent = order.filter { it !in result }
-        return copy(order = result + absent)
+        return pinned(result)
+    }
+
+    /**
+     * Stores [display] (the providers reported now, in their new order) as the custom
+     * order. Keys of providers the hub does not report right now keep their slots in the
+     * stored order, so a temporary absence does not demote them.
+     */
+    private fun pinned(display: List<String>): LimitLayout {
+        val present = display.toSet()
+        val base = order + display.filter { it !in order }
+        val queue = ArrayDeque(display)
+        return copy(order = base.map { key -> if (key in present) queue.removeFirst() else key })
     }
 
     /** The windows a Home card shows for [provider], in the hub's order. */
@@ -109,7 +117,10 @@ data class LimitLayout(
 
         /** Identity of one window of one provider account; the label separates same-kind windows. */
         fun windowKey(provider: LimitProvider, window: LimitWindow): String =
-            "${provider.layoutKey()}\t${window.kind}\t${window.label}"
+            "${provider.layoutKey()}\t${clean(window.kind)}\t${clean(window.label)}"
+
+        /** Hub text must not contain the separators used when the keys are stored. */
+        internal fun clean(text: String): String = text.replace('\n', ' ').replace('\t', ' ')
 
         private fun defaultHomeWindows(provider: LimitProvider): List<LimitWindow> {
             val preferred = provider.windows.filter { it.kind in HOME_KINDS }
@@ -122,8 +133,9 @@ data class LimitLayout(
 }
 
 /** Stable identity of one provider account; `accountKey` is a hash or empty. */
-fun LimitProvider.layoutKey(): String =
+fun LimitProvider.layoutKey(): String = LimitLayout.clean(
     if (accountKey.isBlank()) provider else "$provider|$accountKey"
+)
 
 /** Highest used share among the provider's metered windows, or null when it has none. */
 internal fun LimitProvider.peakUsedPercent(): Double? = windows
@@ -149,6 +161,6 @@ fun List<LimitProvider>.inLayoutOrder(layout: LimitLayout): List<LimitProvider> 
 fun List<LimitProvider>.arranged(layout: LimitLayout): List<LimitProvider> =
     inLayoutOrder(layout).filterNot(layout::isHidden)
 
-/** The snapshot with only the Home providers; other fields are unchanged. */
+/** The snapshot as Home shows it: Home providers with their chosen windows only. */
 fun StatsSnapshot.withLimitLayout(layout: LimitLayout): StatsSnapshot =
-    copy(providers = providers.arranged(layout))
+    copy(providers = providers.arranged(layout).map { it.copy(windows = layout.homeWindows(it)) })

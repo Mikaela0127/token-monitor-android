@@ -47,6 +47,39 @@ kotlin {
     }
 }
 
+// Picking English in the in-app language setting makes the app's locale list [en,
+// <system languages>]. Android tries every listed locale before the unqualified
+// res/values, so without a values-en folder a Chinese or Japanese phone would match
+// values-zh-rCN or values-ja first and never show English. Generate values-en from
+// res/values at build time instead of keeping a second copy of every string.
+abstract class EnglishStrings : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val source: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val target = outputDir.get().dir("values-en").asFile
+        target.mkdirs()
+        // Untranslatable strings (language names) stay only in res/values.
+        val lines = source.get().asFile.readLines().filterNot { "translatable=\"false\"" in it }
+        target.resolve("strings.xml").writeText(lines.joinToString("\n", postfix = "\n"))
+    }
+}
+
+val englishStrings = tasks.register<EnglishStrings>("englishStrings") {
+    source.set(layout.projectDirectory.file("src/main/res/values/strings.xml"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.res?.addGeneratedSourceDirectory(englishStrings, EnglishStrings::outputDir)
+    }
+}
+
 dependencies {
     implementation(project(":core"))
     implementation(platform(libs.compose.bom))

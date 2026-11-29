@@ -124,45 +124,35 @@ class RemoteViewModel(private val repository: HubRepository) : ViewModel() {
         viewModelScope.launch(Dispatchers.IO) { repository.setIslandEnabled(enabled) }
     }
 
+    // Each change runs on the repository's latest layout, so quick taps never build on a
+    // stale copy; the state follows through the limitLayout collector.
+
     fun setProviderVisible(key: String, visible: Boolean) {
-        val layout = _state.value.limitLayout.withVisible(key, visible)
-        applyLayout(layout)
+        repository.updateLimitLayout { it.withVisible(key, visible) }
     }
 
     /** Moves one provider up ([delta] = -1) or down (+1) in the order shown. */
     fun moveProvider(key: String, delta: Int) {
-        val current = _state.value
-        val shown = current.snapshot?.providers.orEmpty().inLayoutOrder(current.limitLayout)
-        val layout = current.limitLayout.moved(shown, key, delta)
-        if (layout == current.limitLayout) return
-        applyLayout(layout)
+        val providers = _state.value.snapshot?.providers.orEmpty()
+        repository.updateLimitLayout { it.moved(providers.inLayoutOrder(it), key, delta) }
     }
 
     fun setHomeWindow(provider: LimitProvider, window: LimitWindow, visible: Boolean) {
-        applyLayout(_state.value.limitLayout.withWindow(provider, window, visible))
+        repository.updateLimitLayout { it.withWindow(provider, window, visible) }
     }
 
     /** A drag on Home finished; [keys] is the new order of the Home cards. */
     fun reorderHome(keys: List<String>) {
-        val current = _state.value
-        val shown = current.snapshot?.providers.orEmpty().inLayoutOrder(current.limitLayout)
-        val layout = current.limitLayout.reordered(shown, keys)
-        if (layout != current.limitLayout) applyLayout(layout)
+        val providers = _state.value.snapshot?.providers.orEmpty()
+        repository.updateLimitLayout { it.reordered(providers.inLayoutOrder(it), keys) }
     }
 
     fun resetProviderOrder() {
-        val layout = _state.value.limitLayout.withDefaultOrder()
-        applyLayout(layout)
+        repository.updateLimitLayout { it.withDefaultOrder() }
     }
 
-    private fun applyLayout(layout: LimitLayout) {
-        // Update the state first so quick successive taps build on the latest layout.
-        _state.update { it.copy(limitLayout = layout) }
-        viewModelScope.launch(Dispatchers.IO) { repository.setLimitLayout(layout) }
-    }
-
-    /** The system applied a new app language; redraw the surfaces outside the activity. */
-    fun languageChanged() {
+    /** The app language or theme changed; redraw the surfaces outside the activity. */
+    fun displayChanged() {
         repository.refreshSurfaces()
     }
 

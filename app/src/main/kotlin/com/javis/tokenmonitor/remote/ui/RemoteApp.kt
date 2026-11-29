@@ -354,7 +354,7 @@ private fun Home(state: UiState, model: RemoteViewModel) {
             onForgetLink = model::forgetLink,
             onStartPairing = model::startPairing,
             onStopPairing = model::stopPairing,
-            onLanguageChanged = model::languageChanged,
+            onDisplayChanged = model::displayChanged,
             onProviderVisible = model::setProviderVisible,
             onProviderMove = model::moveProvider,
             onProviderReset = model::resetProviderOrder,
@@ -589,7 +589,7 @@ private fun SettingsScreen(
     onForgetLink: () -> Unit,
     onStartPairing: () -> Unit,
     onStopPairing: () -> Unit,
-    onLanguageChanged: () -> Unit,
+    onDisplayChanged: () -> Unit,
     onProviderVisible: (String, Boolean) -> Unit,
     onProviderMove: (String, Int) -> Unit,
     onProviderReset: () -> Unit,
@@ -638,8 +638,8 @@ private fun SettingsScreen(
                     onSubmit = { onSave(draftUrl, secret) }
                 )
             }
-            item { LanguagePanel(onLanguageChanged) }
-            item { ThemePanel(onLanguageChanged) }
+            item { LanguagePanel(onDisplayChanged) }
+            item { ThemePanel(onDisplayChanged) }
             item {
                 LimitProvidersPanel(
                     providers = state.snapshot?.providers.orEmpty().inLayoutOrder(state.limitLayout),

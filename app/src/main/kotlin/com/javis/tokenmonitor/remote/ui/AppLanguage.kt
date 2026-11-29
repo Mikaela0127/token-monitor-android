@@ -24,36 +24,36 @@ enum class AppLanguage(val tag: String) {
 
         fun current(context: Context): AppLanguage {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return System
-            val locales = manager(context).applicationLocales
+            val locales = manager(context)?.applicationLocales ?: return System
             if (locales.isEmpty) return System
             return fromTag(locales[0].toLanguageTag())
         }
 
-        /** Returns false when the choice is already active, so nothing changes. */
+        /** Returns false when nothing changed (already active, or unsupported). */
         fun apply(context: Context, choice: AppLanguage): Boolean {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || current(context) == choice) return false
-            manager(context).applicationLocales =
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+            val manager = manager(context) ?: return false
+            val active = manager.applicationLocales
+            // "Follow system" compares the raw list, so an unknown override still gets cleared.
+            if (choice == System && active.isEmpty) return false
+            if (choice != System && !active.isEmpty && fromTag(active[0].toLanguageTag()) == choice) return false
+            manager.applicationLocales =
                 if (choice == System) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(choice.tag)
             return true
         }
 
         internal fun fromTag(tag: String): AppLanguage {
-            val lower = tag.lowercase()
-            return when {
-                lower.startsWith("ja") -> Japanese
-                lower.startsWith("zh") ->
-                    if ("hant" in lower || lower.endsWith("-tw") || lower.endsWith("-hk") || lower.endsWith("-mo")) {
-                        TraditionalChinese
-                    } else {
-                        SimplifiedChinese
-                    }
-                lower.startsWith("en") -> English
+            val parts = tag.lowercase().split('-', '_')
+            return when (parts.firstOrNull()) {
+                "ja" -> Japanese
+                "zh" -> if (parts.any { it == "hant" || it == "tw" || it == "hk" || it == "mo" }) TraditionalChinese else SimplifiedChinese
+                "en" -> English
                 else -> System
             }
         }
 
         @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-        private fun manager(context: Context): LocaleManager =
+        private fun manager(context: Context): LocaleManager? =
             context.getSystemService(LocaleManager::class.java)
     }
 }

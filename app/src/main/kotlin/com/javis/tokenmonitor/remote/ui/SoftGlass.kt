@@ -276,7 +276,15 @@ private class NavGlassBar(context: Context) : LinearLayout(context) {
                     else -> 0xF2FFFFFF.toInt()
                 }
             )
-            setStroke((1f * density).toInt().coerceAtLeast(1), if (night) 0x40FFFFFF else 0xE6FFFFFF.toInt())
+            setStroke(
+                (1f * density).toInt().coerceAtLeast(1),
+                when {
+                    night -> 0x40FFFFFF
+                    HyperOsGlass.supported -> 0xE6FFFFFF.toInt()
+                    // A white edge vanishes on the white plate; a faint dark one outlines it.
+                    else -> 0x1A000000
+                }
+            )
         }
         HyperOsGlass.attachCapsule(this, radius)
         invalidate()

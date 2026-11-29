@@ -24,7 +24,8 @@ import androidx.compose.ui.zIndex
 /**
  * Long-press-and-drag reordering of the Home limit cards inside the page's LazyColumn.
  * While a drag runs, [order] is the local card order; the new order is committed once,
- * when the finger lifts. Cards use the LazyColumn item key [itemKey].
+ * when the finger lifts (a cancelled gesture discards it). Cards use the LazyColumn
+ * item key [itemKey].
  */
 @Stable
 internal class HomeCardDrag(
@@ -46,39 +47,65 @@ internal class HomeCardDrag(
     }
 
     fun start(key: String, keys: List<String>) {
+        // A second finger long-pressing another card must not take over the running drag.
+        if (draggingKey != null) return
         order = keys
         offset = 0f
         draggingKey = key
     }
 
-    fun drag(dy: Float) {
-        val key = draggingKey ?: return
+    fun drag(key: String, dy: Float) {
+        if (draggingKey != key) return
         offset += dy
         val items = listState.layoutInfo.visibleItemsInfo
-        val current = items.firstOrNull { it.key == itemKey(key) } ?: return
+        val cards = items.filter { (it.key as? String)?.startsWith(PREFIX) == true }
+        // Swapping changes [order] at once but the layout only on the next frame. Until the
+        // laid-out cards match [order], positions are stale, so only move the card.
+        val laidOut = cards.map { (it.key as String).removePrefix(PREFIX) }
+        if (laidOut != order.filter { it in laidOut }) return
+        val current = cards.firstOrNull { it.key == itemKey(key) } ?: return
         val top = current.offset + offset
         val middle = top + current.size / 2f
-        val target = items.firstOrNull { info ->
-            val other = info.key as? String ?: return@firstOrNull false
-            other != current.key && other.startsWith(PREFIX) &&
-                middle >= info.offset && middle <= info.offset + info.size
-        } ?: return
-        val targetKey = (target.key as String).removePrefix(PREFIX)
         val from = order.indexOf(key)
-        val to = order.indexOf(targetKey)
+        // Swap only with a neighbour in the direction of travel, once the dragged card's
+        // middle passes that card's middle. Comparing middles (not "inside its bounds")
+        // keeps a short card dragged over a tall one from swapping back and forth.
+        val target = when {
+            dy > 0 -> cards.firstOrNull { order.indexOf((it.key as String).removePrefix(PREFIX)) == from + 1 }
+                ?.takeIf { middle > it.offset + it.size / 2f }
+            dy < 0 -> cards.firstOrNull { order.indexOf((it.key as String).removePrefix(PREFIX)) == from - 1 }
+                ?.takeIf { middle < it.offset + it.size / 2f }
+            else -> null
+        } ?: return
+        val to = order.indexOf((target.key as String).removePrefix(PREFIX))
         if (from < 0 || to < 0) return
+        // LazyColumn keeps the first visible item's key in place; if that item moves, the
+        // list would scroll with it. Pin the current scroll position instead.
+        if (current.index == listState.firstVisibleItemIndex || target.index == listState.firstVisibleItemIndex) {
+            listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+        }
         order = order.toMutableList().apply { add(to, removeAt(from)) }
         // The dragged card's slot moved; shift the offset by as much so it stays under the finger.
         val newSlot = if (to > from) target.offset + target.size - current.size else target.offset
         offset = top - newSlot
     }
 
-    fun end() {
-        if (draggingKey == null) return
-        val result = order
+    /** The finger lifted: commit the order of the cards that still exist ([keys]). */
+    fun end(key: String, keys: List<String>) {
+        if (draggingKey != key) return
+        val result = displayed(keys)
+        reset()
+        onCommit(result)
+    }
+
+    /** The gesture was interrupted (system gesture, card removed): drop the drag. */
+    fun cancel(key: String) {
+        if (draggingKey == key) reset()
+    }
+
+    private fun reset() {
         draggingKey = null
         offset = 0f
-        onCommit(result)
     }
 
     companion object {
@@ -124,10 +151,10 @@ internal fun Modifier.homeCardDrag(drag: HomeCardDrag, key: String, keys: List<S
                 },
                 onDrag = { change, amount ->
                     change.consume()
-                    drag.drag(amount.y)
+                    drag.drag(key, amount.y)
                 },
-                onDragEnd = { drag.end() },
-                onDragCancel = { drag.end() }
+                onDragEnd = { drag.end(key, currentKeys) },
+                onDragCancel = { drag.cancel(key) }
             )
         }
 }

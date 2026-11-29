@@ -31,8 +31,10 @@ enum class AppTheme(val nightMode: Int) {
         /** Returns false when the choice is already active, so nothing changes. */
         fun apply(context: Context, choice: AppTheme): Boolean {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || current(context) == choice) return false
+            val manager = context.getSystemService(UiModeManager::class.java) ?: return false
+            manager.setApplicationNightMode(choice.nightMode)
+            // Record the choice only once the system accepted it, so the two cannot disagree.
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, choice.name).apply()
-            context.getSystemService(UiModeManager::class.java).setApplicationNightMode(choice.nightMode)
             return true
         }
     }

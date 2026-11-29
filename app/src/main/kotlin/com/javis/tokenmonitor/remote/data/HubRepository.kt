@@ -32,6 +32,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -88,6 +89,10 @@ class HubRepository(
     /** Which limit providers to show and their order; applies to the app and the island. */
     private val _limitLayout = MutableStateFlow(LimitLayout())
     val limitLayout: StateFlow<LimitLayout> = _limitLayout
+    private val layoutSaveMutex = Mutex()
+
+    @Volatile
+    private var surfaceRefresh: Job? = null
 
     /** Non-null once this phone is paired to a Node hub. Legacy manual config leaves it null. */
     val linkBinding: StateFlow<HubLinkBinding?> = link.binding
@@ -238,28 +243,44 @@ class HubRepository(
         }
     }
 
-    suspend fun setLimitLayout(layout: LimitLayout) {
-        prefs.edit {
-            it[RemoteKeys.limitsHidden] = LimitLayout.encodeHidden(layout)
-            it[RemoteKeys.limitsOrder] = LimitLayout.encodeOrder(layout)
-            it[RemoteKeys.limitsWindowsShown] = LimitLayout.encodeWindowsShown(layout)
-            it[RemoteKeys.limitsWindowsHidden] = LimitLayout.encodeWindowsHidden(layout)
-        }
-        _limitLayout.value = layout
-        // The island shows the top metered window, so a hidden provider must leave it now.
-        externalMutex.withLock {
-            val current = _snapshot.value
-            if (islandVisible && current != null) FocusNotifications.publish(appContext, current.withLimitLayout(layout))
+    /**
+     * Changes the limit layout. [transform] runs on the latest value atomically, so quick
+     * successive taps each build on the previous one; the save then always writes the
+     * newest layout, whichever write runs last.
+     */
+    fun updateLimitLayout(transform: (LimitLayout) -> LimitLayout) {
+        val before = _limitLayout.value
+        _limitLayout.update(transform)
+        if (_limitLayout.value == before) return
+        scope.launch {
+            layoutSaveMutex.withLock {
+                val latest = _limitLayout.value
+                prefs.edit {
+                    it[RemoteKeys.limitsHidden] = LimitLayout.encodeHidden(latest)
+                    it[RemoteKeys.limitsOrder] = LimitLayout.encodeOrder(latest)
+                    it[RemoteKeys.limitsWindowsShown] = LimitLayout.encodeWindowsShown(latest)
+                    it[RemoteKeys.limitsWindowsHidden] = LimitLayout.encodeWindowsHidden(latest)
+                }
+            }
+            // The island shows the top metered window, so a hidden provider must leave it now.
+            externalMutex.withLock {
+                val current = _snapshot.value
+                if (islandVisible && current != null) {
+                    FocusNotifications.publish(appContext, current.withLimitLayout(_limitLayout.value))
+                }
+            }
         }
     }
 
     /**
-     * Redraws widgets and the island after the app language changed. The system applies
-     * the new locale to this process asynchronously, so wait a moment first.
+     * Redraws widgets and the island after the app language or theme changed. The system
+     * applies the new configuration to this process asynchronously, so wait a moment
+     * first; a newer change replaces a pending redraw.
      */
     fun refreshSurfaces() {
-        scope.launch {
-            delay(LANGUAGE_SETTLE_MS)
+        surfaceRefresh?.cancel()
+        surfaceRefresh = scope.launch {
+            delay(DISPLAY_SETTLE_MS)
             WidgetUpdater.update(appContext)
             externalMutex.withLock {
                 val current = _snapshot.value
@@ -568,6 +589,6 @@ class HubRepository(
         const val BACKGROUND_DISCOVERY_MS = 4_000L
         const val RETRY_AFTER_STREAM_MS = 1_000L
         const val LINK_REFRESH_INTERVAL_MS = 60_000L
-        const val LANGUAGE_SETTLE_MS = 500L
+        const val DISPLAY_SETTLE_MS = 500L
     }
 }
