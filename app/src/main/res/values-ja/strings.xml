@@ -159,12 +159,16 @@
     <string name="poster_save_failed">保存できませんでした</string>
     <string name="language_title">言語</string>
     <string name="language_system">システムに従う</string>
-    <string name="limit_providers_title">上限のプロバイダー</string>
-    <string name="limit_providers_note">ホームと上限ページに表示するプロバイダーを選びます。既定では残りが少ない順に並び、項目を移動するとカスタムの順序になります。</string>
-    <string name="limit_providers_empty">Hub が上限を報告すると、ここにプロバイダーが表示されます。</string>
+    <string name="limit_providers_title">ホームの上限</string>
+    <string name="limit_providers_note">ホームに表示するアカウントとその順序、各カードに表示する使用量の枠を選びます。既定では残りが少ない順に並び、5 時間と週間の枠を表示します。「すべての上限」には常にすべてが表示されます。</string>
+    <string name="limit_providers_empty">Hub が上限を報告すると、ここにアカウントが表示されます。</string>
     <string name="limit_providers_reset">既定の順序に戻す</string>
     <string name="move_up">%1$s を上へ移動</string>
     <string name="move_down">%1$s を下へ移動</string>
-    <string name="show_provider">%1$s を表示</string>
-    <string name="limits_all_hidden">上限のプロバイダーがすべて非表示です。設定で表示に戻せます。</string>
+    <string name="show_provider">ホームに %1$s を表示</string>
+    <string name="limits_all_hidden">ホームに表示する上限が選ばれていません。「設定 → ホームの上限」で選べます。</string>
+    <string name="window_session">5 時間</string>
+    <string name="window_daily">日間</string>
+    <string name="window_weekly">週間</string>
+    <string name="window_billing">請求期間</string>
 </resources>

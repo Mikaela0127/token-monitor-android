@@ -159,12 +159,16 @@
     <string name="poster_save_failed">無法儲存</string>
     <string name="language_title">語言</string>
     <string name="language_system">跟隨系統</string>
-    <string name="limit_providers_title">額度提供者</string>
-    <string name="limit_providers_note">選擇主頁和額度頁要顯示哪些提供者。預設剩餘最少的排在前面；移動任一項後改用你的自訂順序。</string>
-    <string name="limit_providers_empty">Hub 回報額度後，提供者會顯示在這裡。</string>
+    <string name="limit_providers_title">主頁額度</string>
+    <string name="limit_providers_note">選擇主頁要顯示哪些帳號、順序，以及每張卡片顯示哪些用量窗口。預設剩餘最少的排在前面，顯示 5 小時和每週窗口。「全部額度」一律列出所有內容。</string>
+    <string name="limit_providers_empty">Hub 回報額度後，帳號會顯示在這裡。</string>
     <string name="limit_providers_reset">恢復預設順序</string>
     <string name="move_up">上移 %1$s</string>
     <string name="move_down">下移 %1$s</string>
-    <string name="show_provider">顯示 %1$s</string>
-    <string name="limits_all_hidden">所有額度提供者都已隱藏，可以在設定中重新開啟。</string>
+    <string name="show_provider">在主頁顯示 %1$s</string>
+    <string name="limits_all_hidden">主頁還沒有選擇要顯示的額度，可以在「設定 → 主頁額度」中選擇。</string>
+    <string name="window_session">5 小時</string>
+    <string name="window_daily">每日</string>
+    <string name="window_weekly">每週</string>
+    <string name="window_billing">計費週期</string>
 </resources>

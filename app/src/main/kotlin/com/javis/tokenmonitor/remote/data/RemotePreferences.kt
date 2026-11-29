@@ -26,4 +26,8 @@ object RemoteKeys {
     /** `LimitLayout`: newline-separated provider keys the user hid, and their custom order. */
     val limitsHidden = stringPreferencesKey("limits_hidden")
     val limitsOrder = stringPreferencesKey("limits_order")
+
+    /** Home window choices that differ from the default (5-hour and weekly). */
+    val limitsWindowsShown = stringPreferencesKey("limits_windows_shown")
+    val limitsWindowsHidden = stringPreferencesKey("limits_windows_hidden")
 }

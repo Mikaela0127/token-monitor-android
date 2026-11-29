@@ -111,7 +111,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.javis.tokenmonitor.remote.R
 import com.javis.tokenmonitor.remote.core.ClientUsage
+import com.javis.tokenmonitor.remote.core.LimitProvider
 import com.javis.tokenmonitor.remote.core.arranged
+import com.javis.tokenmonitor.remote.core.layoutKey
 import com.javis.tokenmonitor.remote.core.inLayoutOrder
 import com.javis.tokenmonitor.remote.core.DayUsage
 import com.javis.tokenmonitor.remote.core.Format
@@ -355,7 +357,8 @@ private fun Home(state: UiState, model: RemoteViewModel) {
             onLanguageChanged = model::languageChanged,
             onProviderVisible = model::setProviderVisible,
             onProviderMove = model::moveProvider,
-            onProviderReset = model::resetProviderOrder
+            onProviderReset = model::resetProviderOrder,
+            onHomeWindow = model::setHomeWindow
         )
     }
 }
@@ -589,7 +592,8 @@ private fun SettingsScreen(
     onLanguageChanged: () -> Unit,
     onProviderVisible: (String, Boolean) -> Unit,
     onProviderMove: (String, Int) -> Unit,
-    onProviderReset: () -> Unit
+    onProviderReset: () -> Unit,
+    onHomeWindow: (LimitProvider, LimitWindow, Boolean) -> Unit
 ) {
     var draftUrl by remember(state.hubUrl) { mutableStateOf(state.hubUrl) }
     var secret by remember { mutableStateOf("") }
@@ -641,7 +645,8 @@ private fun SettingsScreen(
                     layout = state.limitLayout,
                     onVisible = onProviderVisible,
                     onMove = onProviderMove,
-                    onResetOrder = onProviderReset
+                    onResetOrder = onProviderReset,
+                    onWindow = onHomeWindow
                 )
             }
             item { IslandSwitch(state.islandEnabled, onIsland) }
@@ -828,25 +833,25 @@ private fun UsagePage(
                     Text(stringResource(R.string.see_all), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium, modifier = Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onLimits))
                 }
             }
-            val visibleProviders = snapshot.providers.arranged(state.limitLayout)
-            val highlights = visibleProviders.flatMap { provider ->
-                provider.windows.map { window -> provider to window }
-            }.take(2)
-            if (highlights.isEmpty()) {
-                val allHidden = snapshot.providers.isNotEmpty() && visibleProviders.isEmpty()
-                val empty = if (allHidden) R.string.limits_all_hidden else R.string.empty_limits
+            // One card per Home provider, with the windows chosen for it in Settings.
+            val homeCards = snapshot.providers.arranged(state.limitLayout)
+                .map { provider -> provider to state.limitLayout.homeWindows(provider) }
+                .filter { (_, windows) -> windows.isNotEmpty() }
+            if (homeCards.isEmpty()) {
+                val nothingChosen = snapshot.providers.isNotEmpty()
+                val empty = if (nothingChosen) R.string.limits_all_hidden else R.string.empty_limits
                 item { Text(stringResource(empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             } else {
-                items(highlights, key = { "${it.first.provider}:${it.second.label}:${it.second.kind}" }) { (provider, window) ->
+                items(homeCards, key = { (provider, _) -> "home:${provider.layoutKey()}" }) { (provider, windows) ->
                     GraphitePanel {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(providerName(provider.provider), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                                 if (provider.planLabel.isNotBlank()) {
                                     Text(provider.planLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
-                            WindowRow(window)
+                            windows.forEach { window -> WindowRow(window) }
                         }
                     }
                 }
@@ -857,8 +862,8 @@ private fun UsagePage(
 
 @Composable
 private fun LimitsPage(state: UiState, onSettings: () -> Unit, onBack: () -> Unit) {
-    val reported = state.snapshot?.providers.orEmpty()
-    val providers = reported.arranged(state.limitLayout)
+    // "All limits": every provider and window, in the order chosen for Home.
+    val providers = state.snapshot?.providers.orEmpty().inLayoutOrder(state.limitLayout)
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = pageContentPadding(),
@@ -871,8 +876,7 @@ private fun LimitsPage(state: UiState, onSettings: () -> Unit, onBack: () -> Uni
         }
         item { FailureText(state.failure) }
         if (providers.isEmpty()) {
-            val empty = if (reported.isEmpty()) R.string.empty_limits else R.string.limits_all_hidden
-            item { Text(stringResource(empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text(stringResource(R.string.empty_limits), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         itemsIndexed(providers, key = { index, provider -> "$index:${provider.provider}:${provider.accountKey}" }) { _, provider ->
             GraphitePanel {
@@ -901,7 +905,7 @@ private fun WindowRow(window: LimitWindow) {
     val percent = window.usedPercent
     val money = window.remaining
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(window.label.ifBlank { window.kind }, style = MaterialTheme.typography.bodyMedium)
+        Text(windowLabel(window), style = MaterialTheme.typography.bodyMedium)
         when {
             percent != null && window.showMeter -> {
                 val left = (100.0 - percent).roundToInt().coerceIn(0, 100)

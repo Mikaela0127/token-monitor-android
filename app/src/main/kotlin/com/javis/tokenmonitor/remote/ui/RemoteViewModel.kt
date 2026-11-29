@@ -7,6 +7,8 @@ import com.javis.tokenmonitor.remote.core.DiscoveredHub
 import com.javis.tokenmonitor.remote.core.HubFailure
 import com.javis.tokenmonitor.remote.core.HubLinkBinding
 import com.javis.tokenmonitor.remote.core.LimitLayout
+import com.javis.tokenmonitor.remote.core.LimitProvider
+import com.javis.tokenmonitor.remote.core.LimitWindow
 import com.javis.tokenmonitor.remote.core.PeriodId
 import com.javis.tokenmonitor.remote.core.StatsSnapshot
 import com.javis.tokenmonitor.remote.core.inLayoutOrder
@@ -134,6 +136,10 @@ class RemoteViewModel(private val repository: HubRepository) : ViewModel() {
         val layout = current.limitLayout.moved(shown, key, delta)
         if (layout == current.limitLayout) return
         applyLayout(layout)
+    }
+
+    fun setHomeWindow(provider: LimitProvider, window: LimitWindow, visible: Boolean) {
+        applyLayout(_state.value.limitLayout.withWindow(provider, window, visible))
     }
 
     fun resetProviderOrder() {

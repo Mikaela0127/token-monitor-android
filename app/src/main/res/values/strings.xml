@@ -163,12 +163,16 @@
     <string name="language_zh_cn" translatable="false">简体中文</string>
     <string name="language_zh_tw" translatable="false">繁體中文</string>
     <string name="language_ja" translatable="false">日本語</string>
-    <string name="limit_providers_title">Limit providers</string>
-    <string name="limit_providers_note">Choose which providers appear on Home and Limits. By default the least remaining comes first; moving one keeps your own order.</string>
-    <string name="limit_providers_empty">Providers appear here once the hub reports limits.</string>
+    <string name="limit_providers_title">Home limits</string>
+    <string name="limit_providers_note">Choose which accounts appear on Home, their order, and which usage windows each card shows. By default the least remaining comes first, with the 5-hour and weekly windows. All limits always lists everything.</string>
+    <string name="limit_providers_empty">Accounts appear here once the hub reports limits.</string>
     <string name="limit_providers_reset">Restore default order</string>
     <string name="move_up">Move %1$s up</string>
     <string name="move_down">Move %1$s down</string>
-    <string name="show_provider">Show %1$s</string>
-    <string name="limits_all_hidden">All limit providers are hidden. Turn them back on in Settings.</string>
+    <string name="show_provider">Show %1$s on Home</string>
+    <string name="limits_all_hidden">No limits are chosen for Home. Pick them in Settings → Home limits.</string>
+    <string name="window_session">5-hour</string>
+    <string name="window_daily">Daily</string>
+    <string name="window_weekly">Weekly</string>
+    <string name="window_billing">Billing period</string>
 </resources>

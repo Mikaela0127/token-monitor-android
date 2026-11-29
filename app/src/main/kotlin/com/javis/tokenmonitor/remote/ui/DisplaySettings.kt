@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.javis.tokenmonitor.remote.R
 import com.javis.tokenmonitor.remote.core.LimitLayout
 import com.javis.tokenmonitor.remote.core.LimitProvider
+import com.javis.tokenmonitor.remote.core.LimitWindow
 import com.javis.tokenmonitor.remote.core.layoutKey
 
 /** Language picker; hidden before Android 13, where the app follows the system language. */
@@ -79,14 +80,18 @@ private fun languageLabel(choice: AppLanguage): String = when (choice) {
     AppLanguage.Japanese -> stringResource(R.string.language_ja)
 }
 
-/** Show, hide and reorder limit providers (the desktop's "Home limit providers"). */
+/**
+ * What Home shows of each limit provider: show or hide the account, move it, and pick
+ * its windows (the desktop's "Home limit providers" and "Visible usage items").
+ */
 @Composable
 internal fun LimitProvidersPanel(
     providers: List<LimitProvider>,
     layout: LimitLayout,
     onVisible: (String, Boolean) -> Unit,
     onMove: (String, Int) -> Unit,
-    onResetOrder: () -> Unit
+    onResetOrder: () -> Unit,
+    onWindow: (LimitProvider, LimitWindow, Boolean) -> Unit
 ) {
     GraphitePanel {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -126,11 +131,58 @@ internal fun LimitProvidersPanel(
                         GlassSwitch(!layout.isHidden(provider)) { visible -> onVisible(key, visible) }
                     }
                 }
+                if (!layout.isHidden(provider) && provider.windows.isNotEmpty()) {
+                    val chosen = layout.homeWindows(provider)
+                    Column(Modifier.padding(start = 12.dp, bottom = 6.dp)) {
+                        provider.windows.forEach { window ->
+                            WindowChoice(windowLabel(window), checked = window in chosen) { checked ->
+                                onWindow(provider, window, checked)
+                            }
+                        }
+                    }
+                }
             }
             if (layout.customOrder && providers.isNotEmpty()) {
                 QuietAction(stringResource(R.string.limit_providers_reset), onResetOrder)
             }
         }
+    }
+}
+
+@Composable
+private fun WindowChoice(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .clickable(remember { MutableInteractionSource() }, null, role = Role.Checkbox) { onChange(!checked) }
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            if (checked) "☑" else "☐",
+            color = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(28.dp)
+        )
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (checked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/** A window's title; bare kind names (Claude sends "session", "weekly") are translated. */
+@Composable
+internal fun windowLabel(window: LimitWindow): String {
+    val label = window.label.ifBlank { window.kind }
+    if (!label.equals(window.kind, ignoreCase = true)) return label
+    return when (window.kind) {
+        "session" -> stringResource(R.string.window_session)
+        "daily" -> stringResource(R.string.window_daily)
+        "weekly" -> stringResource(R.string.window_weekly)
+        "billing" -> stringResource(R.string.window_billing)
+        else -> label
     }
 }
 

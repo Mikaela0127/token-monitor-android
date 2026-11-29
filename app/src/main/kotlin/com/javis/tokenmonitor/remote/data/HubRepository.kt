@@ -143,7 +143,12 @@ class HubRepository(
             }
             _hubUrl.value = stored[RemoteKeys.hubUrl].orEmpty()
             _islandEnabled.value = stored[RemoteKeys.island] == true
-            _limitLayout.value = LimitLayout.decode(stored[RemoteKeys.limitsHidden], stored[RemoteKeys.limitsOrder])
+            _limitLayout.value = LimitLayout.decode(
+                stored[RemoteKeys.limitsHidden],
+                stored[RemoteKeys.limitsOrder],
+                stored[RemoteKeys.limitsWindowsShown],
+                stored[RemoteKeys.limitsWindowsHidden]
+            )
             failureCount = stored[RemoteKeys.failures] ?: 0
             link.load()
             link.startNetworkWatch()
@@ -237,6 +242,8 @@ class HubRepository(
         prefs.edit {
             it[RemoteKeys.limitsHidden] = LimitLayout.encodeHidden(layout)
             it[RemoteKeys.limitsOrder] = LimitLayout.encodeOrder(layout)
+            it[RemoteKeys.limitsWindowsShown] = LimitLayout.encodeWindowsShown(layout)
+            it[RemoteKeys.limitsWindowsHidden] = LimitLayout.encodeWindowsHidden(layout)
         }
         _limitLayout.value = layout
         // The island shows the top metered window, so a hidden provider must leave it now.

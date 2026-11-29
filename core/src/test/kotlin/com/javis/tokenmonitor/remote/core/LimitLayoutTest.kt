@@ -86,4 +86,62 @@ class LimitLayoutTest {
         assertEquals(layout, back)
         assertEquals(LimitLayout(), LimitLayout.decode(null, ""))
     }
+
+    private val antigravity = LimitProvider(
+        provider = "antigravity", status = "ok", stale = false, planLabel = "Pro", accountKey = "sha256:cc",
+        windows = listOf(
+            LimitWindow(label = "Gemini 5-hour", kind = "session", usedPercent = 10.0),
+            LimitWindow(label = "Gemini weekly", kind = "weekly", usedPercent = 20.0),
+            LimitWindow(label = "Claude/GPT 5-hour", kind = "session", usedPercent = 30.0),
+            LimitWindow(label = "Claude/GPT weekly", kind = "weekly", usedPercent = 40.0),
+            LimitWindow(label = "Daily", kind = "daily", usedPercent = 5.0)
+        )
+    )
+    private val monthlyOnly = LimitProvider(
+        provider = "codex", status = "ok", stale = false, planLabel = "", accountKey = "",
+        windows = listOf(LimitWindow(label = "Monthly", kind = "billing", usedPercent = 12.0))
+    )
+
+    private fun labels(windows: List<LimitWindow>) = windows.map { it.label }
+
+    @Test
+    fun homeShowsSessionAndWeeklyByDefaultOrEverythingWithoutThem() {
+        assertEquals(
+            listOf("Gemini 5-hour", "Gemini weekly", "Claude/GPT 5-hour", "Claude/GPT weekly"),
+            labels(LimitLayout().homeWindows(antigravity))
+        )
+        assertEquals(listOf("Monthly"), labels(LimitLayout().homeWindows(monthlyOnly)))
+    }
+
+    @Test
+    fun windowChoicesAreStoredAsExceptionsAndKeepHubOrder() {
+        val gemini5h = antigravity.windows[0]
+        val daily = antigravity.windows[4]
+        val layout = LimitLayout()
+            .withWindow(antigravity, gemini5h, false)
+            .withWindow(antigravity, daily, true)
+        assertEquals(
+            listOf("Gemini weekly", "Claude/GPT 5-hour", "Claude/GPT weekly", "Daily"),
+            labels(layout.homeWindows(antigravity))
+        )
+        assertEquals(1, layout.windowsHidden.size)
+        assertEquals(1, layout.windowsShown.size)
+        // Going back to the default removes the exception instead of storing it.
+        val back = layout.withWindow(antigravity, gemini5h, true).withWindow(antigravity, daily, false)
+        assertEquals(LimitLayout(), back)
+    }
+
+    @Test
+    fun windowChoicesRoundTripThroughEncoding() {
+        val layout = LimitLayout().withWindow(antigravity, antigravity.windows[0], false)
+            .withWindow(antigravity, antigravity.windows[4], true)
+        val back = LimitLayout.decode(
+            LimitLayout.encodeHidden(layout),
+            LimitLayout.encodeOrder(layout),
+            LimitLayout.encodeWindowsShown(layout),
+            LimitLayout.encodeWindowsHidden(layout)
+        )
+        assertEquals(layout, back)
+        assertEquals(labels(layout.homeWindows(antigravity)), labels(back.homeWindows(antigravity)))
+    }
 }
