@@ -7,6 +7,7 @@ import com.javis.tokenmonitor.remote.core.DiscoveredHub
 import com.javis.tokenmonitor.remote.core.HubFailure
 import com.javis.tokenmonitor.remote.core.HubLinkBinding
 import com.javis.tokenmonitor.remote.core.HubOutcome
+import com.javis.tokenmonitor.remote.core.LimitLayout
 import com.javis.tokenmonitor.remote.core.ReconnectBackoff
 import com.javis.tokenmonitor.remote.core.SnapshotJson
 import com.javis.tokenmonitor.remote.core.StatsParser
@@ -18,6 +19,7 @@ import com.javis.tokenmonitor.remote.core.classifyStatsResponse
 import com.javis.tokenmonitor.remote.core.normalizeHubUrl
 import com.javis.tokenmonitor.remote.core.reduceSnapshot
 import com.javis.tokenmonitor.remote.core.surfaceStamp
+import com.javis.tokenmonitor.remote.core.withLimitLayout
 import com.javis.tokenmonitor.remote.island.FocusNotifications
 import com.javis.tokenmonitor.remote.widget.WidgetUpdater
 import kotlinx.coroutines.CancellationException
@@ -83,6 +85,10 @@ class HubRepository(
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing
 
+    /** Which limit providers to show and their order; applies to the app and the island. */
+    private val _limitLayout = MutableStateFlow(LimitLayout())
+    val limitLayout: StateFlow<LimitLayout> = _limitLayout
+
     /** Non-null once this phone is paired to a Node hub. Legacy manual config leaves it null. */
     val linkBinding: StateFlow<HubLinkBinding?> = link.binding
 
@@ -137,6 +143,7 @@ class HubRepository(
             }
             _hubUrl.value = stored[RemoteKeys.hubUrl].orEmpty()
             _islandEnabled.value = stored[RemoteKeys.island] == true
+            _limitLayout.value = LimitLayout.decode(stored[RemoteKeys.limitsHidden], stored[RemoteKeys.limitsOrder])
             failureCount = stored[RemoteKeys.failures] ?: 0
             link.load()
             link.startNetworkWatch()
@@ -226,6 +233,36 @@ class HubRepository(
         }
     }
 
+    suspend fun setLimitLayout(layout: LimitLayout) {
+        prefs.edit {
+            it[RemoteKeys.limitsHidden] = LimitLayout.encodeHidden(layout)
+            it[RemoteKeys.limitsOrder] = LimitLayout.encodeOrder(layout)
+        }
+        _limitLayout.value = layout
+        // The island shows the top metered window, so a hidden provider must leave it now.
+        externalMutex.withLock {
+            val current = _snapshot.value
+            if (islandVisible && current != null) FocusNotifications.publish(appContext, current.withLimitLayout(layout))
+        }
+    }
+
+    /**
+     * Redraws widgets and the island after the app language changed. The system applies
+     * the new locale to this process asynchronously, so wait a moment first.
+     */
+    fun refreshSurfaces() {
+        scope.launch {
+            delay(LANGUAGE_SETTLE_MS)
+            WidgetUpdater.update(appContext)
+            externalMutex.withLock {
+                val current = _snapshot.value
+                if (islandVisible && current != null) {
+                    FocusNotifications.publish(appContext, current.withLimitLayout(_limitLayout.value))
+                }
+            }
+        }
+    }
+
     suspend fun setIslandEnabled(enabled: Boolean) {
         prefs.edit { it[RemoteKeys.island] = enabled }
         _islandEnabled.value = enabled
@@ -236,7 +273,7 @@ class HubRepository(
                 islandVisible = false
                 return
             }
-            FocusNotifications.publish(appContext, current)
+            FocusNotifications.publish(appContext, current.withLimitLayout(_limitLayout.value))
             islandVisible = true
         }
     }
@@ -511,7 +548,7 @@ class HubRepository(
             }
             val showIsland = _islandEnabled.value && failureCount < 2
             if (showIsland && (!islandVisible || widgetsDue)) {
-                FocusNotifications.publish(appContext, snapshot)
+                FocusNotifications.publish(appContext, snapshot.withLimitLayout(_limitLayout.value))
                 islandVisible = true
             } else if (!showIsland && islandVisible) {
                 FocusNotifications.cancel(appContext)
@@ -524,5 +561,6 @@ class HubRepository(
         const val BACKGROUND_DISCOVERY_MS = 4_000L
         const val RETRY_AFTER_STREAM_MS = 1_000L
         const val LINK_REFRESH_INTERVAL_MS = 60_000L
+        const val LANGUAGE_SETTLE_MS = 500L
     }
 }

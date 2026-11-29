@@ -157,4 +157,18 @@
     <string name="poster_versus">vs yesterday</string>
     <string name="poster_saved">Saved to Pictures</string>
     <string name="poster_save_failed">Couldn\'t save</string>
+    <string name="language_title">Language</string>
+    <string name="language_system">Follow system</string>
+    <string name="language_english" translatable="false">English</string>
+    <string name="language_zh_cn" translatable="false">简体中文</string>
+    <string name="language_zh_tw" translatable="false">繁體中文</string>
+    <string name="language_ja" translatable="false">日本語</string>
+    <string name="limit_providers_title">Limit providers</string>
+    <string name="limit_providers_note">Choose which providers appear on Home and Limits. By default the least remaining comes first; moving one keeps your own order.</string>
+    <string name="limit_providers_empty">Providers appear here once the hub reports limits.</string>
+    <string name="limit_providers_reset">Restore default order</string>
+    <string name="move_up">Move %1$s up</string>
+    <string name="move_down">Move %1$s down</string>
+    <string name="show_provider">Show %1$s</string>
+    <string name="limits_all_hidden">All limit providers are hidden. Turn them back on in Settings.</string>
 </resources>

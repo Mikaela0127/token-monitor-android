@@ -157,4 +157,14 @@
     <string name="poster_versus">较昨日</string>
     <string name="poster_saved">已保存到相册</string>
     <string name="poster_save_failed">未能保存</string>
+    <string name="language_title">语言</string>
+    <string name="language_system">跟随系统</string>
+    <string name="limit_providers_title">额度提供者</string>
+    <string name="limit_providers_note">选择主页和额度页显示哪些提供者。默认剩余最少的排在前面；移动任意一项后改用你的自定义顺序。</string>
+    <string name="limit_providers_empty">Hub 上报额度后，提供者会显示在这里。</string>
+    <string name="limit_providers_reset">恢复默认顺序</string>
+    <string name="move_up">上移 %1$s</string>
+    <string name="move_down">下移 %1$s</string>
+    <string name="show_provider">显示 %1$s</string>
+    <string name="limits_all_hidden">所有额度提供者都已隐藏，可在设置里重新打开。</string>
 </resources>

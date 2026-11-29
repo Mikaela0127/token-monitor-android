@@ -111,6 +111,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.javis.tokenmonitor.remote.R
 import com.javis.tokenmonitor.remote.core.ClientUsage
+import com.javis.tokenmonitor.remote.core.arranged
+import com.javis.tokenmonitor.remote.core.inLayoutOrder
 import com.javis.tokenmonitor.remote.core.DayUsage
 import com.javis.tokenmonitor.remote.core.Format
 import com.javis.tokenmonitor.remote.core.HistorySummary
@@ -349,7 +351,11 @@ private fun Home(state: UiState, model: RemoteViewModel) {
             onPairLink = model::pairWithLink,
             onForgetLink = model::forgetLink,
             onStartPairing = model::startPairing,
-            onStopPairing = model::stopPairing
+            onStopPairing = model::stopPairing,
+            onLanguageChanged = model::languageChanged,
+            onProviderVisible = model::setProviderVisible,
+            onProviderMove = model::moveProvider,
+            onProviderReset = model::resetProviderOrder
         )
     }
 }
@@ -491,7 +497,7 @@ internal fun QuietAction(label: String, onClick: () -> Unit, enabled: Boolean = 
 }
 
 @Composable
-private fun GlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+internal fun GlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val dark = androidx.compose.foundation.isSystemInDarkTheme()
     val travel by animateDpAsState(
         targetValue = if (checked) 20.dp else 0.dp,
@@ -579,7 +585,11 @@ private fun SettingsScreen(
     onPairLink: (String) -> Unit,
     onForgetLink: () -> Unit,
     onStartPairing: () -> Unit,
-    onStopPairing: () -> Unit
+    onStopPairing: () -> Unit,
+    onLanguageChanged: () -> Unit,
+    onProviderVisible: (String, Boolean) -> Unit,
+    onProviderMove: (String, Int) -> Unit,
+    onProviderReset: () -> Unit
 ) {
     var draftUrl by remember(state.hubUrl) { mutableStateOf(state.hubUrl) }
     var secret by remember { mutableStateOf("") }
@@ -622,6 +632,16 @@ private fun SettingsScreen(
                     onUrlChange = { draftUrl = it },
                     onSecretChange = { secret = it },
                     onSubmit = { onSave(draftUrl, secret) }
+                )
+            }
+            item { LanguagePanel(onLanguageChanged) }
+            item {
+                LimitProvidersPanel(
+                    providers = state.snapshot?.providers.orEmpty().inLayoutOrder(state.limitLayout),
+                    layout = state.limitLayout,
+                    onVisible = onProviderVisible,
+                    onMove = onProviderMove,
+                    onResetOrder = onProviderReset
                 )
             }
             item { IslandSwitch(state.islandEnabled, onIsland) }
@@ -808,11 +828,14 @@ private fun UsagePage(
                     Text(stringResource(R.string.see_all), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium, modifier = Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onLimits))
                 }
             }
-            val highlights = snapshot.providers.flatMap { provider ->
+            val visibleProviders = snapshot.providers.arranged(state.limitLayout)
+            val highlights = visibleProviders.flatMap { provider ->
                 provider.windows.map { window -> provider to window }
             }.take(2)
             if (highlights.isEmpty()) {
-                item { Text(stringResource(R.string.empty_limits), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                val allHidden = snapshot.providers.isNotEmpty() && visibleProviders.isEmpty()
+                val empty = if (allHidden) R.string.limits_all_hidden else R.string.empty_limits
+                item { Text(stringResource(empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             } else {
                 items(highlights, key = { "${it.first.provider}:${it.second.label}:${it.second.kind}" }) { (provider, window) ->
                     GraphitePanel {
@@ -834,7 +857,8 @@ private fun UsagePage(
 
 @Composable
 private fun LimitsPage(state: UiState, onSettings: () -> Unit, onBack: () -> Unit) {
-    val providers = state.snapshot?.providers.orEmpty()
+    val reported = state.snapshot?.providers.orEmpty()
+    val providers = reported.arranged(state.limitLayout)
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = pageContentPadding(),
@@ -847,7 +871,8 @@ private fun LimitsPage(state: UiState, onSettings: () -> Unit, onBack: () -> Uni
         }
         item { FailureText(state.failure) }
         if (providers.isEmpty()) {
-            item { Text(stringResource(R.string.empty_limits), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            val empty = if (reported.isEmpty()) R.string.empty_limits else R.string.limits_all_hidden
+            item { Text(stringResource(empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         itemsIndexed(providers, key = { index, provider -> "$index:${provider.provider}:${provider.accountKey}" }) { _, provider ->
             GraphitePanel {

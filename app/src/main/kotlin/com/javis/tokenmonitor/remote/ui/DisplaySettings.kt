@@ -1,0 +1,154 @@
+package com.javis.tokenmonitor.remote.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.javis.tokenmonitor.remote.R
+import com.javis.tokenmonitor.remote.core.LimitLayout
+import com.javis.tokenmonitor.remote.core.LimitProvider
+import com.javis.tokenmonitor.remote.core.layoutKey
+
+/** Language picker; hidden before Android 13, where the app follows the system language. */
+@Composable
+internal fun LanguagePanel(onChanged: () -> Unit) {
+    if (!AppLanguage.supported) return
+    val context = LocalContext.current
+    var selected by remember { mutableStateOf(AppLanguage.current(context)) }
+    GraphitePanel {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.language_title), style = MaterialTheme.typography.titleMedium)
+            AppLanguage.entries.forEach { choice ->
+                val active = choice == selected
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp)
+                        .clickable(remember { MutableInteractionSource() }, null, role = Role.RadioButton) {
+                            if (AppLanguage.apply(context, choice)) {
+                                selected = choice
+                                onChanged()
+                            }
+                        }
+                        .padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        languageLabel(choice),
+                        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (active) Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun languageLabel(choice: AppLanguage): String = when (choice) {
+    AppLanguage.System -> stringResource(R.string.language_system)
+    // Each language is named in itself, so it can be found whatever the current language.
+    AppLanguage.English -> stringResource(R.string.language_english)
+    AppLanguage.SimplifiedChinese -> stringResource(R.string.language_zh_cn)
+    AppLanguage.TraditionalChinese -> stringResource(R.string.language_zh_tw)
+    AppLanguage.Japanese -> stringResource(R.string.language_ja)
+}
+
+/** Show, hide and reorder limit providers (the desktop's "Home limit providers"). */
+@Composable
+internal fun LimitProvidersPanel(
+    providers: List<LimitProvider>,
+    layout: LimitLayout,
+    onVisible: (String, Boolean) -> Unit,
+    onMove: (String, Int) -> Unit,
+    onResetOrder: () -> Unit
+) {
+    GraphitePanel {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.limit_providers_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.limit_providers_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (providers.isEmpty()) {
+                Text(
+                    stringResource(R.string.limit_providers_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+            providers.forEachIndexed { index, provider ->
+                val key = provider.layoutKey()
+                val name = providerLabel(provider)
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        name,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = if (layout.isHidden(provider)) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    MoveButton("↑", stringResource(R.string.move_up, name), enabled = index > 0) { onMove(key, -1) }
+                    MoveButton("↓", stringResource(R.string.move_down, name), enabled = index < providers.lastIndex) { onMove(key, 1) }
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                    val showLabel = stringResource(R.string.show_provider, name)
+                    androidx.compose.foundation.layout.Box(Modifier.semantics { contentDescription = showLabel }) {
+                        GlassSwitch(!layout.isHidden(provider)) { visible -> onVisible(key, visible) }
+                    }
+                }
+            }
+            if (layout.customOrder && providers.isNotEmpty()) {
+                QuietAction(stringResource(R.string.limit_providers_reset), onResetOrder)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoveButton(glyph: String, description: String, enabled: Boolean, onClick: () -> Unit) {
+    Text(
+        glyph,
+        color = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.25f),
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier
+            .size(44.dp)
+            .semantics { contentDescription = description }
+            .clickable(remember { MutableInteractionSource() }, null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(top = 11.dp),
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+    )
+}
+
+/** "Codex · Plus"; the plan tells two accounts of one provider apart. */
+internal fun providerLabel(provider: LimitProvider): String =
+    listOf(providerName(provider.provider), provider.planLabel).filter { it.isNotBlank() }.joinToString(" · ")

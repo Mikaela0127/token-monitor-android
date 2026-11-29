@@ -6,8 +6,10 @@ import androidx.lifecycle.viewModelScope
 import com.javis.tokenmonitor.remote.core.DiscoveredHub
 import com.javis.tokenmonitor.remote.core.HubFailure
 import com.javis.tokenmonitor.remote.core.HubLinkBinding
+import com.javis.tokenmonitor.remote.core.LimitLayout
 import com.javis.tokenmonitor.remote.core.PeriodId
 import com.javis.tokenmonitor.remote.core.StatsSnapshot
+import com.javis.tokenmonitor.remote.core.inLayoutOrder
 import com.javis.tokenmonitor.remote.data.ConnectResult
 import com.javis.tokenmonitor.remote.data.HubRepository
 import com.javis.tokenmonitor.remote.data.LinkPairResult
@@ -43,7 +45,8 @@ data class UiState(
     val discovering: Boolean = false,
     val selectedHubId: String? = null,
     val pairingBusy: Boolean = false,
-    val pairingResult: LinkPairResult? = null
+    val pairingResult: LinkPairResult? = null,
+    val limitLayout: LimitLayout = LimitLayout()
 )
 
 class RemoteViewModel(private val repository: HubRepository) : ViewModel() {
@@ -94,6 +97,9 @@ class RemoteViewModel(private val repository: HubRepository) : ViewModel() {
         viewModelScope.launch {
             repository.islandEnabled.collect { enabled -> _state.update { it.copy(islandEnabled = enabled) } }
         }
+        viewModelScope.launch {
+            repository.limitLayout.collect { layout -> _state.update { it.copy(limitLayout = layout) } }
+        }
     }
 
     fun onForeground(active: Boolean) {
@@ -114,6 +120,36 @@ class RemoteViewModel(private val repository: HubRepository) : ViewModel() {
 
     fun setIsland(enabled: Boolean) {
         viewModelScope.launch(Dispatchers.IO) { repository.setIslandEnabled(enabled) }
+    }
+
+    fun setProviderVisible(key: String, visible: Boolean) {
+        val layout = _state.value.limitLayout.withVisible(key, visible)
+        applyLayout(layout)
+    }
+
+    /** Moves one provider up ([delta] = -1) or down (+1) in the order shown. */
+    fun moveProvider(key: String, delta: Int) {
+        val current = _state.value
+        val shown = current.snapshot?.providers.orEmpty().inLayoutOrder(current.limitLayout)
+        val layout = current.limitLayout.moved(shown, key, delta)
+        if (layout == current.limitLayout) return
+        applyLayout(layout)
+    }
+
+    fun resetProviderOrder() {
+        val layout = _state.value.limitLayout.withDefaultOrder()
+        applyLayout(layout)
+    }
+
+    private fun applyLayout(layout: LimitLayout) {
+        // Update the state first so quick successive taps build on the latest layout.
+        _state.update { it.copy(limitLayout = layout) }
+        viewModelScope.launch(Dispatchers.IO) { repository.setLimitLayout(layout) }
+    }
+
+    /** The system applied a new app language; redraw the surfaces outside the activity. */
+    fun languageChanged() {
+        repository.refreshSurfaces()
     }
 
     fun startPairing() {

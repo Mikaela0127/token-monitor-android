@@ -22,4 +22,8 @@ object RemoteKeys {
 
     /** Stable per-install device id used by `POST /api/pair`. */
     val deviceId = stringPreferencesKey("device_id")
+
+    /** `LimitLayout`: newline-separated provider keys the user hid, and their custom order. */
+    val limitsHidden = stringPreferencesKey("limits_hidden")
+    val limitsOrder = stringPreferencesKey("limits_order")
 }
