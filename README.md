@@ -60,6 +60,22 @@ Xiaomi authorizes the package name and signing certificate. Without an App Id, a
 3. Add the phone's OAID to the device allowlist. The allowlist holds 10 devices and expires after 30 days.
 4. A store build needs a separate scene review. Describe it as a live update: it appears when the user turns the switch on, disappears when they turn it off or the hub fails twice, refreshes about every 15 minutes, and shows today's tokens, cost, and the tightest quota percentage.
 
+## Additions in this branch
+
+This branch builds on PR #1241 (`feat/android-remote`) with a few display settings:
+
+- **Language** (Settings → Language, Android 13+): follow system (default), English,
+  简体中文, 繁體中文 or 日本語, stored as the system per-app language, so widgets follow it.
+- **Appearance** (Settings → Appearance, Android 12+): follow system (default), light
+  or dark, using the per-app night mode.
+- **Home limits** (Settings → Home limits): Home shows one card per limit account with
+  progress bars for the chosen windows. By default every account appears, least
+  remaining first, with its 5-hour and weekly windows (or every window when it has
+  neither). Each account can be hidden from Home, moved, and its windows ticked.
+  Long-press a card on Home and drag it to reorder. "All limits" still lists everything.
+- The bottom bar has a near-opaque background where HyperOS glass is unavailable, so
+  page content no longer shows through it.
+
 ## 中文
 
 用 Android Studio 打开 `android/` 目录。
