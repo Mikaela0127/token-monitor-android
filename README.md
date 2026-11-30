@@ -1,3 +1,5 @@
+**English** | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md)
+
 # Token Monitor Viewer for Android (unofficial)
 
 An Android app that shows what a [Token Monitor](https://github.com/Javis603/token-monitor)
@@ -137,16 +139,3 @@ The app was written by [@1010628593](https://github.com/1010628593) in
 [Javis603/token-monitor#1241](https://github.com/Javis603/token-monitor/pull/1241) for
 [Token Monitor](https://github.com/Javis603/token-monitor) by Javis. MIT licensed, like
 the upstream project; see [LICENSE](LICENSE).
-
-## 中文
-
-非官方应用，源自 [@1010628593](https://github.com/1010628593) 的社区 PR
-[Javis603/token-monitor#1241](https://github.com/Javis603/token-monitor/pull/1241)（尚未合并），本仓库在其基础上做了修改。手机只读取 Hub 的数据，本身不采集用量。
-
-**安装。** 从 [Releases](https://github.com/Mikaela0127/token-monitor-android/releases) 下载 APK。发布的是 debug 构建（debug 密钥签名），可以通过 USB 调试读取应用数据（包括 Hub 密钥），不用时请关闭 USB 调试。
-
-**手动连接。** 首次启动填入桌面端「设置 → 多设备同步」里的 Hub 地址和共享密钥，适用于已发布的 Token Monitor 版本和 Cloudflare Worker。共享密钥在 Hub 上同样可以写入和删除数据；本应用只用它发送读取请求，放在 `Authorization: Bearer` 里。明文 HTTP 只允许发往局域网地址（局域网内仍是明文，请只在可信网络使用），公网地址请用 HTTPS。
-
-**配对桌面端（需要包含 PR #1241 Hub 端改动的桌面端）。** 在桌面端打开「设置 → 多设备同步 → 配对手机」，会显示 6 位配对码和 `tokenmonitor://pair` 链接。手机端在设置的「附近设备」里选中桌面端并输入配对码，或打开链接。手机只保存只读设备令牌，可在桌面端的「已绑定设备」里撤销。之后手机通过 mDNS（`_tokenmonitor._tcp`）自动重新找到 Hub，仅限局域网 IPv4。
-
-桌面小部件有四种尺寸：1×2、2×1（今日用量和成本）、2×2（加近 7 日）、4×3（今日、本月、用量最高的模型和工具），约每 15 分钟刷新。「小米超级岛」开关默认关闭；没有小米开发者平台的 App Id、测试机白名单和场景审核时只显示普通常驻通知，App Id 配成 Gradle 属性 `XIAOMI_APP_ID`。
