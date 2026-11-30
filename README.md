@@ -28,12 +28,13 @@ installs from your browser or file manager when asked.
 
 - Requires Android 8.0 or later. The language picker needs Android 13 and the
   appearance setting Android 12.
-- Release APKs are **debug builds** (`assembleDebug`, signed with a debug key), for
-  sideloading. Android only updates an installed app with an APK signed by the same key,
-  so if you installed a build of PR #1241 from somewhere else, uninstall it first.
-- Because they are debuggable, anyone who can use USB debugging on your unlocked phone
-  can read the app's stored data, including the hub secret. Keep USB debugging off when
-  you do not need it.
+- From 0.4.0, release APKs are release builds signed with this project's release key,
+  certificate SHA-256 `e083655dc804aad4fccb02c9749c6e3c2c847dd46367cd0a1d777055313ad5d5`. Earlier releases (0.2.0, 0.3.0) were debug
+  builds signed with a debug key.
+- Android only updates an installed app with an APK signed by the same key. **Coming
+  from 0.3.0 or earlier, or from a build of PR #1241, uninstall the old app once first.**
+  That removes its saved data (hub connection and settings), so have the hub address and
+  secret at hand. Later updates install in place.
 - Each release lists the APK's SHA-256.
 
 ## What you need
@@ -125,13 +126,14 @@ copy fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` and needs an uninstall firs
 
 ## Changes since PR #1241
 
+- 0.4.0: release builds signed with the project's release key instead of a debug key.
 - 0.3.0: the shared-secret limits described above.
 - 0.2.0: language picker, appearance setting, customizable Home limit cards with drag to
   reorder, an opaque bottom bar where HyperOS glass is unavailable, and a pinned Gradle
   distribution checksum.
 
 The package name (`com.javis.tokenmonitor.remote`) is unchanged from the pull request,
-so this app replaces a build of PR #1241 signed with the same key.
+so this app and a build of PR #1241 cannot be installed side by side.
 
 ## Credits and license
 

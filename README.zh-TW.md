@@ -19,8 +19,8 @@
 從 [Releases](https://github.com/Mikaela0127/token-monitor-android/releases) 下載 APK，在手機上開啟；系統詢問時，允許瀏覽器或檔案管理員安裝應用程式。
 
 - 需要 Android 8.0 以上。語言選擇需要 Android 13，外觀設定需要 Android 12。
-- 發佈的 APK 是 **debug 建置**（`assembleDebug`，以 debug 金鑰簽署），供側載使用。Android 只允許用同一把金鑰簽署的 APK 更新已安裝的應用程式；如果你從別處安裝過 PR #1241 的建置，請先解除安裝。
-- 因為是可除錯的建置，任何能在你已解鎖的手機上使用 USB 偵錯的人，都能讀取應用程式儲存的資料，包括 Hub 密鑰。不需要時請關閉 USB 偵錯。
+- 從 0.4.0 起，發佈的 APK 是以本專案發佈金鑰簽署的 release 建置，憑證 SHA-256 為 `e083655dc804aad4fccb02c9749c6e3c2c847dd46367cd0a1d777055313ad5d5`。先前的版本（0.2.0、0.3.0）是以 debug 金鑰簽署的 debug 建置。
+- Android 只允許用同一把金鑰簽署的 APK 更新已安裝的應用程式。**從 0.3.0 或更早版本，或從 PR #1241 的建置升級時，請先解除安裝舊版一次。** 這會清除已儲存的資料（Hub 連線和設定），請先準備好 Hub 位址和密鑰。之後的更新可直接覆蓋安裝。
 - 每個版本都會列出 APK 的 SHA-256。
 
 ## 需要什麼
@@ -73,10 +73,11 @@ APK 位於 `app/build/outputs/apk/debug/app-debug.apk`。Debug 建置使用 `~/.
 
 ## PR #1241 之後的變更
 
+- 0.4.0：改以本專案的發佈金鑰簽署 release 建置，不再使用 debug 金鑰。
 - 0.3.0：上面所述的共用密鑰限制。
 - 0.2.0：語言選擇、外觀設定、可自訂並可拖曳排序的主頁額度卡片、在沒有 HyperOS 毛玻璃效果時使用不透明的底部導覽列，以及鎖定 Gradle 發行版的檢查碼。
 
-套件名稱（`com.javis.tokenmonitor.remote`）沿用 PR 的設定，因此本應用程式會取代以同一把金鑰簽署的 PR #1241 建置。
+套件名稱（`com.javis.tokenmonitor.remote`）沿用 PR 的設定，因此本應用程式無法與 PR #1241 的建置同時安裝。
 
 ## 致謝與授權
 
