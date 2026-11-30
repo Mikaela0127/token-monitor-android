@@ -28,9 +28,9 @@ android {
         release {
             isMinifyEnabled = false
             manifestPlaceholders["xiaomiDebug"] = "false"
-            // Left unsigned (app-release-unsigned.apk): android/scripts/build-release.sh
-            // signs it with the release key using apksigner, so no keystore password ever
-            // reaches Gradle, and no debug-signed APK ends up at the release path.
+            // Left unsigned (app-release-unsigned.apk): release APKs are signed afterwards
+            // with apksigner, so no keystore password ever reaches Gradle, and no
+            // debug-signed APK ends up at the release path.
             signingConfig = null
         }
     }
