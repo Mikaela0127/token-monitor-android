@@ -1,93 +1,152 @@
-# Token Monitor for Android
+# Token Monitor Viewer for Android (unofficial)
 
-Read-only remote client for a Token Monitor hub. The phone does not collect local usage and does not call tokscale. It reads `GET /api/stats` with `Authorization: Bearer`, and subscribes to `GET /api/stats/stream` while the app is in the foreground. The shared secret is never placed in the URL.
+An Android app that shows what a [Token Monitor](https://github.com/Javis603/token-monitor)
+hub has collected: token usage and cost for today, this month and in total, broken down
+by tool and model, plus your plan limits, on the phone and in home-screen widgets.
 
-Open the `android/` directory in Android Studio (JDK 17). `minSdk` is 26 and `targetSdk` is 36.
+The phone only reads. It collects no usage of its own; it fetches the numbers from your
+hub.
 
-```bash
-cd android
-./gradlew :core:test :app:assembleDebug
-```
+> **Not an official Token Monitor app.** It started from the community pull request
+> [Javis603/token-monitor#1241](https://github.com/Javis603/token-monitor/pull/1241)
+> by [@1010628593](https://github.com/1010628593), which is still open. This repository
+> keeps that code with its history and adds the changes listed under
+> [Changes since PR #1241](#changes-since-pr-1241).
+
+| Home | Tools | Models | Analysis |
+|---|---|---|---|
+| <img src="docs/device-screenshots/01-home.png" width="180" alt="Home"> | <img src="docs/device-screenshots/02-tools.png" width="180" alt="Tools"> | <img src="docs/device-screenshots/03-models.png" width="180" alt="Models"> | <img src="docs/device-screenshots/04-analysis.png" width="180" alt="Analysis"> |
+
+Screenshots from the original pull request (HyperOS).
+
+## Install
+
+Download the APK from [Releases](https://github.com/Mikaela0127/token-monitor-android/releases) and open it on the phone; allow
+installs from your browser or file manager when asked.
+
+- Requires Android 8.0 or later. The language picker needs Android 13 and the
+  appearance setting Android 12.
+- Release APKs are **debug builds** (`assembleDebug`, signed with a debug key), for
+  sideloading. Android only updates an installed app with an APK signed by the same key,
+  so if you installed a build of PR #1241 from somewhere else, uninstall it first.
+- Because they are debuggable, anyone who can use USB debugging on your unlocked phone
+  can read the app's stored data, including the hub secret. Keep USB debugging off when
+  you do not need it.
+- Each release lists the APK's SHA-256.
+
+## What you need
+
+A running Token Monitor hub, which is part of the Token Monitor desktop app
+(Settings → Multi-device Sync), or the Cloudflare Worker hub.
+
+- **Manual setup** (hub address and shared secret) works with released Token Monitor
+  versions.
+- **Pairing with a code** needs the hub side of PR #1241, so for now it only works with
+  a desktop app built from that pull request.
 
 ## Connect
 
-**Pair with a desktop on the same network (recommended for a Node hub).** In the desktop app open Settings → Multi-device Sync → **Pair a phone**; it shows a 6-digit code and a copyable `tokenmonitor://pair` link. On the phone open Settings, pick the desktop under **Nearby devices**, then enter the code — or paste/open the link. The phone stores a read-only device token, never the hub's shared secret, and appears under the desktop's **Linked devices** where it can be revoked.
+**Manual setup.** On first launch, enter the hub address and the shared secret from
+the desktop app's Settings → Multi-device Sync.
 
-After pairing, the phone finds the hub by its stable hub ID over mDNS (`_tokenmonitor._tcp`), so moving to another Wi-Fi network or receiving a new DHCP address reconnects without re-entering the hub address. Discovery is IPv4 and same-LAN only; when no advertisement is available the app falls back to the last working address and the stored candidates.
+- Cloudflare Worker: `https://<name>.workers.dev`
+- Node hub on your network: `http://<host>:17321`
 
-**Manual connection.** On first launch you can still paste the hub address and the shared secret from the desktop app at Settings → Multi-device Sync. This is the option for a Cloudflare Worker and for hubs that cannot use LAN discovery.
+**Pair with a desktop on the same network** (needs a desktop app built from PR #1241). In the desktop app open Settings →
+Multi-device Sync → **Pair a phone**; it shows a 6-digit code and a `tokenmonitor://pair`
+link. On the phone open Settings, pick the desktop under **Nearby devices** and enter
+the code, or open the link. The phone then holds a read-only device token instead of
+the hub's shared secret, and the desktop lists it under **Linked devices**, where it can
+be revoked. A paired phone finds its hub again by mDNS (`_tokenmonitor._tcp`) after a
+network or address change. Discovery is IPv4 and same-network only.
 
-- Worker: `https://<name>.workers.dev`
-- Node hub on the LAN: `http://<host>:17321`
+The app keeps the last good data when a request fails, and reports an unreachable hub,
+a rejected secret and a stopping hub separately.
 
-The secret (or paired device token) is stored with EncryptedSharedPreferences. Cleartext HTTP is allowed so a Node hub without TLS can be reached. Use HTTPS for a Worker.
+## How the app handles the shared secret
 
-The app keeps the last good snapshot when a request fails. It surfaces an unreachable hub, HTTP 401, `secret_required`, and `hub_stopping` separately.
+With manual setup the phone holds the hub's shared secret, which on the hub also allows
+writes and deletes. The app itself only reads, and limits where the secret goes:
 
-## Builds and updates
+- **Read requests only.** The secret is sent only on `GET` requests to the stats, live
+  stream, history and pairing-link endpoints, in the `Authorization` header, never in
+  the URL.
+- **No clear text over the internet.** The secret goes over `https`, or over plain
+  `http` only to a local-network address (private ranges, the `100.64.0.0/10` range
+  Tailscale uses, `.local`, single-label names such as `http://nas:17321`). For plain
+  `http` the app checks the IP address the connection reached before it sends the
+  secret, so a DNS answer pointing a "local" name at a public address does not get it.
+  A plain-`http` address outside the local network is refused, with a message to use
+  `https://`. Plain `http` is still unencrypted on the local network itself (and
+  `100.64.0.0/10` is also carrier-grade NAT space outside Tailscale), so use it only on
+  a network you trust.
+- **Tied to its hub.** The secret is stored (EncryptedSharedPreferences) together with
+  the hub address it was entered for. Changing the address asks for the secret again.
+- **Pairing links ask first.** Opening a `tokenmonitor://pair` link shows the hub's name
+  and address and waits for you to confirm.
 
-Debug APKs are signed with the standard Android debug keystore at `~/.android/debug.keystore`. Android only updates an installed app when the new APK uses the same signing key; otherwise the installer reports a signature mismatch (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`, error -7). Build with the default user home (Android Studio does). If a build overrides `ANDROID_USER_HOME`/`ANDROID_SDK_HOME`, Gradle generates a new debug key, and installing over the old app needs one uninstall first.
+A phone holding the shared secret could still, in principle, be used to write to the
+hub; these checks only make sure this app never does. Pairing avoids the question,
+since the device token is read-only.
 
-## Home-screen widgets
+## Features
 
-The picker offers four sizes. Width comes first:
+- **Home, Tools, Models and Analysis** pages with today, this month and all-time
+  figures. Share posters of your usage.
+- **Home limits.** One card per limit account with progress bars for the windows you
+  choose. By default every account appears, least remaining first, with its 5-hour and
+  weekly windows. Hide, reorder (long-press and drag on Home) and pick windows in
+  Settings → Home limits.
+- **Widgets** in four sizes: 1×2 and 2×1 (today's tokens and cost), 2×2 (adds a 7-day
+  chart) and 4×3 (today, this month, top model and tool, 7-day chart). They refresh
+  about every 15 minutes.
+- **Language**: follow the system, English, 简体中文, 繁體中文 or 日本語 (Android 13+).
+- **Appearance**: follow the system, light or dark (Android 12+).
+- **Xiaomi HyperOS island** (off by default): a Super Island on HyperOS 3, a focus
+  notification on HyperOS 2, an ordinary ongoing notification elsewhere. Xiaomi only
+  shows the island for an app it has authorized (App Id, device allowlist, scene
+  review); pass your App Id to Gradle as `XIAOMI_APP_ID`. See Xiaomi's
+  [development guide](https://dev.mi.com/xiaomihyperos/documentation/detail?pId=2131).
 
-- **1×2** shows today's tokens and cost in a tall strip, with the sync time.
-- **2×1** shows today's tokens and cost on one row.
-- **2×2** adds a 7-day chart.
-- **4×3** shows today and this month, the top model and tool, and the 7-day chart.
+## Build
 
-Token counts use the full grouped number when it fits the card, and a K/M/B form only when it does not. The island switch and the buttons that pin these widgets are in Settings.
+Open this folder in Android Studio, or build from the command line with JDK 17.
+`minSdk` is 26, `targetSdk` 36.
 
-They are ordinary Android app widgets, so Xiaomi lists them under 安卓小部件. Marking them `miuiWidget` removes that entry, and the Xiaomi widget center only shows widgets that have passed its store review, which left both lists empty. The card still follows the Xiaomi visual spec: a solid light or dark background, a 12.67dp corner (14.48dp on 2K), and a content inset. Titles use the system font at 40% opacity; the number is the primary line.
+```bash
+./gradlew :core:test :app:assembleDebug
+```
 
-WorkManager still fetches the hub about every 15 minutes. A visible Xiaomi widget only re-reads that saved snapshot.
+The APK is at `app/build/outputs/apk/debug/app-debug.apk`. Debug builds are signed with
+`~/.android/debug.keystore`; keep using the same key, or installing over an existing
+copy fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` and needs an uninstall first.
 
-## Xiaomi HyperOS island
+## Changes since PR #1241
 
-The in-app switch is off until you turn it on. It posts one ongoing notification from the same snapshot:
+- 0.3.0: the shared-secret limits described above.
+- 0.2.0: language picker, appearance setting, customizable Home limit cards with drag to
+  reorder, an opaque bottom bar where HyperOS glass is unavailable, and a pinned Gradle
+  distribution checksum.
 
-- HyperOS 3 (`notification_focus_protocol` 3) shows a Super Island. The summary is a compact token count such as `1.2M`. The expanded card shows today's cost, or the quota window with the highest `usedPercent` when one exists.
-- HyperOS 2 (protocol 2) shows the same payload as a status-bar focus notification.
-- Other phones, and a HyperOS device that has not granted focus permission, show an ordinary ongoing notification.
+The package name (`com.javis.tokenmonitor.remote`) is unchanged from the pull request,
+so this app replaces a build of PR #1241 signed with the same key.
 
-A refresh keeps the island collapsed. Two hub failures in a row remove the notification. Turning the switch off removes it too.
+## Credits and license
 
-Xiaomi authorizes the package name and signing certificate. Without an App Id, a test-device allowlist, and a scene review, a Xiaomi phone keeps the ordinary notification. The client posts `miui.focus.param` either way. See the [development guide](https://dev.mi.com/xiaomihyperos/documentation/detail?pId=2131) and the [onboarding steps](https://dev.mi.com/xiaomihyperos/documentation/detail?pId=2132).
-
-1. Create the app on the Xiaomi developer console and copy its App Id.
-2. Pass that id to Gradle as `XIAOMI_APP_ID` (for example in `~/.gradle/gradle.properties`). The manifest writes `com.xiaomi.xms.APP_ID`. Debug builds set `com.xiaomi.xms.BUILD_TYPE_DEBUG` to `true`.
-3. Add the phone's OAID to the device allowlist. The allowlist holds 10 devices and expires after 30 days.
-4. A store build needs a separate scene review. Describe it as a live update: it appears when the user turns the switch on, disappears when they turn it off or the hub fails twice, refreshes about every 15 minutes, and shows today's tokens, cost, and the tightest quota percentage.
-
-## Additions in this branch
-
-This branch builds on PR #1241 (`feat/android-remote`) with a few display settings:
-
-- **Language** (Settings → Language, Android 13+): follow system (default), English,
-  简体中文, 繁體中文 or 日本語, stored as the system per-app language, so widgets follow it.
-- **Appearance** (Settings → Appearance, Android 12+): follow system (default), light
-  or dark, using the per-app night mode.
-- **Home limits** (Settings → Home limits): Home shows one card per limit account with
-  progress bars for the chosen windows. By default every account appears, least
-  remaining first, with its 5-hour and weekly windows (or every window when it has
-  neither). Each account can be hidden from Home, moved, and its windows ticked.
-  Long-press a card on Home and drag it to reorder. "All limits" still lists everything.
-- The bottom bar has a near-opaque background where HyperOS glass is unavailable, so
-  page content no longer shows through it.
+The app was written by [@1010628593](https://github.com/1010628593) in
+[Javis603/token-monitor#1241](https://github.com/Javis603/token-monitor/pull/1241) for
+[Token Monitor](https://github.com/Javis603/token-monitor) by Javis. MIT licensed, like
+the upstream project; see [LICENSE](LICENSE).
 
 ## 中文
 
-用 Android Studio 打开 `android/` 目录。
+非官方应用，源自 [@1010628593](https://github.com/1010628593) 的社区 PR
+[Javis603/token-monitor#1241](https://github.com/Javis603/token-monitor/pull/1241)（尚未合并），本仓库在其基础上做了修改。手机只读取 Hub 的数据，本身不采集用量。
 
-**在同一局域网内配对桌面端（Node Hub 推荐）。** 在桌面端打开「设置 → 多设备同步 → 配对手机」，会显示 6 位配对码和可复制的 `tokenmonitor://pair` 链接。手机端打开设置，在「附近设备」里选中桌面端并输入配对码，或直接粘贴/打开链接。手机只保存只读设备令牌，不会拿到 Hub 的共享密钥；配对后可在桌面端的「已绑定设备」里逐个撤销。
+**安装。** 从 [Releases](https://github.com/Mikaela0127/token-monitor-android/releases) 下载 APK。发布的是 debug 构建（debug 密钥签名），可以通过 USB 调试读取应用数据（包括 Hub 密钥），不用时请关闭 USB 调试。
 
-配对完成后，手机会通过 mDNS（`_tokenmonitor._tcp`）按 Hub 的稳定 ID 自动发现并重连：换 Wi-Fi、路由器重新分配 IP 都不需要再填 Hub 地址。发现仅限局域网 IPv4；没有广播时应用会退回上次成功的地址和已保存的候选地址。
+**手动连接。** 首次启动填入桌面端「设置 → 多设备同步」里的 Hub 地址和共享密钥，适用于已发布的 Token Monitor 版本和 Cloudflare Worker。共享密钥在 Hub 上同样可以写入和删除数据；本应用只用它发送读取请求，放在 `Authorization: Bearer` 里。明文 HTTP 只允许发往局域网地址（局域网内仍是明文，请只在可信网络使用），公网地址请用 HTTPS。
 
-**手动连接。** 首次启动仍可填入桌面端「设置 → 多设备同步」里的 Hub 地址和共享密钥；Cloudflare Worker 或无法使用局域网发现的 Hub 只能用这种方式。密钥只放在 `Authorization: Bearer` 里。局域网 Node Hub 一般是 `http://<主机>:17321`，所以应用允许明文 HTTP；Cloudflare Worker 请用 HTTPS。
+**配对桌面端（需要包含 PR #1241 Hub 端改动的桌面端）。** 在桌面端打开「设置 → 多设备同步 → 配对手机」，会显示 6 位配对码和 `tokenmonitor://pair` 链接。手机端在设置的「附近设备」里选中桌面端并输入配对码，或打开链接。手机只保存只读设备令牌，可在桌面端的「已绑定设备」里撤销。之后手机通过 mDNS（`_tokenmonitor._tcp`）自动重新找到 Hub，仅限局域网 IPv4。
 
-桌面有四种尺寸，宽在前：1×2 竖条、2×1 横条、2×2 今日加近 7 日、4×3 今日和本月，再加上用量最高的模型和工具。数字在格子里放得下时用完整的千分位，放不下才缩成 K/M/B。超级岛开关和添加到桌面都在设置里。在小米上从「安卓小部件」里添加。标成小米小部件中心的条目后，没过审的应用会从两个列表里一起消失。卡片仍按小米视觉规范：不透明的浅色和深色底、圆角、内容内边距，标题 40% 透明度，数字是主信息。WorkManager 大约每 15 分钟向 Hub 拉一次。
-
-**构建与更新签名。** Debug APK 使用 `~/.android/debug.keystore` 签名。Android 只允许用同一签名密钥的 APK 覆盖安装，否则安装器会报「与已安装应用签名不同」（`INSTALL_FAILED_UPDATE_INCOMPATIBLE`，-7）。请用默认用户目录构建（Android Studio 默认如此）。如果构建时覆盖了 `ANDROID_USER_HOME`/`ANDROID_SDK_HOME`，Gradle 会生成新的 debug 密钥，这种情况覆盖安装前需要先卸载旧版本。
-
-「小米超级岛」开关默认关闭。打开后，澎湃 OS 3 显示超级岛，澎湃 OS 2 显示状态栏焦点通知，其他手机显示一条常驻通知。没有小米开发者平台的 App Id、测试机白名单和场景审核时，小米手机上也只会看到这条普通通知。把 App Id 配成 Gradle 属性 `XIAOMI_APP_ID`。
+桌面小部件有四种尺寸：1×2、2×1（今日用量和成本）、2×2（加近 7 日）、4×3（今日、本月、用量最高的模型和工具），约每 15 分钟刷新。「小米超级岛」开关默认关闭；没有小米开发者平台的 App Id、测试机白名单和场景审核时只显示普通常驻通知，App Id 配成 Gradle 属性 `XIAOMI_APP_ID`。
