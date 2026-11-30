@@ -29,7 +29,7 @@ private fun checkedUrl(method: String, url: String, credential: Boolean): HttpUr
     if (credential) {
         val allowed = parsed.username.isEmpty() && parsed.password.isEmpty() &&
             CredentialPolicy.mayCarryCredential(method, parsed.scheme, parsed.host, parsed.pathSegments)
-        if (!allowed) throw CredentialRefusedException(url)
+        if (!allowed) throw CredentialRefusedException(parsed.redact())
     }
     return parsed
 }

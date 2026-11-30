@@ -1,7 +1,9 @@
 package com.javis.tokenmonitor.remote.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import com.javis.tokenmonitor.remote.core.CredentialPolicy
 import com.javis.tokenmonitor.remote.core.DayUsage
 import com.javis.tokenmonitor.remote.core.DiscoveredHub
@@ -111,6 +113,14 @@ class HubRepository(
     @Volatile
     private var foreground = false
 
+    /**
+     * Bumped whenever the app switches hub (connect, pair, unpair). A refresh or stream that
+     * started before the switch drops its result instead of overwriting the new hub's state.
+     * Every switch also restarts or stops the stream.
+     */
+    @Volatile
+    private var hubEpoch = 0
+
     /** The manual hub and its secret, replaced together so readers never see a mixed pair. */
     @Volatile
     private var manual: HubConfig? = null
@@ -138,14 +148,33 @@ class HubRepository(
 
     init {
         scope.launch {
-            val stored = prefs.data.first()
-            // Under the connect lock, re-reading the URL there: a connect that finished
-            // while this load was starting must not be overwritten with the older state.
+          try {
+            val stored = readPrefs()
+            // Under the connect lock, re-reading there: a connect that finished while this
+            // load was starting must not be overwritten with the older state.
             connectMutex.withLock {
-                val storedUrl = prefs.data.first()[RemoteKeys.hubUrl].orEmpty()
-                secrets.bindUnboundSecret(storedUrl)
-                manual = secrets.readFor(storedUrl)?.let { HubConfig(storedUrl, it) }
-                _hubUrl.value = storedUrl
+                val storedUrl = readPrefs()[RemoteKeys.hubUrl].orEmpty()
+                // The secret store holds URL and secret as one committed pair, so it is the
+                // source of truth; the preference is a display mirror that a crash between
+                // the two writes can leave behind. A keystore failure means no saved hub.
+                val bound = try {
+                    secrets.bindUnboundSecret(storedUrl)
+                    secrets.readBound()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    null
+                }
+                manual = bound?.let { (url, secret) -> HubConfig(url, secret) }
+                val url = bound?.first ?: storedUrl
+                _hubUrl.value = url
+                if (url != storedUrl) {
+                    try {
+                        prefs.edit { it[RemoteKeys.hubUrl] = url }
+                    } catch (_: IOException) {
+                        // Display mirror only; the next start repairs it again.
+                    }
+                }
             }
             val fileSnapshot = SnapshotFile.read(appContext)
             val legacy = stored[RemoteKeys.snapshot]?.let(SnapshotJson::decode)
@@ -170,9 +199,19 @@ class HubRepository(
             failureCount = stored[RemoteKeys.failures] ?: 0
             link.load()
             link.startNetworkWatch()
+          } finally {
+            // Hub changes and refreshes wait for this; a failed load must not hang them.
             _ready.value = true
+          }
             if (currentConfigs().isNotEmpty()) refresh()
         }
+    }
+
+    /** A damaged preferences file reads as empty, so the secret store and pairing still load. */
+    private suspend fun readPrefs(): Preferences = try {
+        prefs.data.first()
+    } catch (_: IOException) {
+        emptyPreferences()
     }
 
     fun setForeground(active: Boolean) {
@@ -226,12 +265,18 @@ class HubRepository(
         val outcome = classifyStatsResponse(stats.status, stats.body)
         if (outcome is HubOutcome.Failure) return ConnectResult.Rejected(outcome.failure)
         return try {
-            // The secret store binds secret and URL in one commit; the preference only
-            // mirrors the URL for display, so its failure cannot unbind them.
+            // The secret store binds secret and URL in one commit and is the source of
+            // truth; the preference only mirrors the URL for display.
             if (!secrets.write(effective, url)) return ConnectResult.StoreFailed("keystore")
             manual = HubConfig(url, effective)
-            prefs.edit { it[RemoteKeys.hubUrl] = url }
+            // After the change: a refresh that read the old config cannot see the new epoch.
+            hubEpoch += 1
             _hubUrl.value = url
+            try {
+                prefs.edit { it[RemoteKeys.hubUrl] = url }
+            } catch (_: IOException) {
+                // Display mirror only: on the next start the secret store wins.
+            }
             apply(outcome, forceHistory = true, baseUrl = url)
             if (foreground) restartStream()
             ConnectResult.Connected
@@ -243,6 +288,8 @@ class HubRepository(
     suspend fun refresh(): HubFailure? {
         // A worker can start before the asynchronous load finishes; wait for the first config read.
         ready.first { it }
+        // Read before the configs, so a switch in between is always noticed.
+        val epoch = hubEpoch
         // A background refresh has no live mDNS browser: give discovery one bounded window, then
         // fall back to the persisted candidates. The multicast lock is released before we return.
         if (link.binding.value != null && !foreground) {
@@ -276,12 +323,14 @@ class HubRepository(
                     continue
                 }
                 val outcome = classifyStatsResponse(raw.status, raw.body)
-                apply(outcome, forceHistory = true, baseUrl = config.baseUrl)
+                if (epoch != hubEpoch) return null // the hub changed meanwhile
+                apply(outcome, forceHistory = true, baseUrl = config.baseUrl, epoch = epoch)
                 return (outcome as? HubOutcome.Failure)?.failure
             }
+            if (epoch != hubEpoch) return null
             // Say "insecure" rather than "unreachable" only when every candidate was refused.
             val failure = if (refused > 0 && refused == configs.size) HubFailure.Insecure else HubFailure.Unreachable
-            apply(HubOutcome.Failure(failure))
+            apply(HubOutcome.Failure(failure), epoch = epoch)
             return failure
         } finally {
             _refreshing.value = false
@@ -377,6 +426,7 @@ class HubRepository(
 
     suspend fun forgetLink() = hubChange {
         link.forgetLink()
+        hubEpoch += 1
         _failure.value = null
         lastLinkRefreshAt = 0L
         if (legacyConfig() != null) {
@@ -388,6 +438,7 @@ class HubRepository(
     }
 
     private suspend fun onPaired() {
+        hubEpoch += 1
         // The phone may hold a snapshot from a previous destination. Showing it
         // while the first frame from the newly paired hub is in flight is what
         // makes the home page briefly claim that no device is online (or repeat
@@ -423,6 +474,7 @@ class HubRepository(
         synchronized(streamLock) {
             if (streamJob?.isActive == true) return
             val generation = streamGeneration
+            val epoch = hubEpoch
             streamJob = scope.launch {
                 val backoff = ReconnectBackoff()
                 while (isActive && foreground && generation == streamGeneration) {
@@ -438,7 +490,7 @@ class HubRepository(
                         if (!isActive || !foreground || generation != streamGeneration) break
                         val events = Channel<HubOutcome>(Channel.UNLIMITED)
                         val applyJob = launch {
-                            for (outcome in events) apply(outcome, baseUrl = config.baseUrl)
+                            for (outcome in events) apply(outcome, baseUrl = config.baseUrl, epoch = epoch)
                         }
                         try {
                             client.stream("${config.baseUrl}/api/stats/stream", config.credential) { outcome ->
@@ -459,9 +511,9 @@ class HubRepository(
                         }
                         if (success) break
                     }
-                    if (!foreground || generation != streamGeneration) break
+                    if (!foreground || generation != streamGeneration || epoch != hubEpoch) break
                     if (!success && configs.isNotEmpty() && refused == configs.size) {
-                        apply(HubOutcome.Failure(HubFailure.Insecure))
+                        apply(HubOutcome.Failure(HubFailure.Insecure), epoch = epoch)
                     }
                     if (success) {
                         backoff.reset()
@@ -505,11 +557,15 @@ class HubRepository(
     private suspend fun apply(
         outcome: HubOutcome,
         forceHistory: Boolean = false,
-        baseUrl: String? = null
+        baseUrl: String? = null,
+        epoch: Int? = null
     ) {
         val snapshot: StatsSnapshot?
         val cancel: Boolean
         mutex.withLock {
+            // A result from before a hub switch; checked under the lock the switch's own
+            // apply also takes, so it cannot slip in after the new hub's state.
+            if (epoch != null && epoch != hubEpoch) return
             val next = reduceSnapshot(_snapshot.value, outcome)
             _snapshot.value = next
             when (outcome) {

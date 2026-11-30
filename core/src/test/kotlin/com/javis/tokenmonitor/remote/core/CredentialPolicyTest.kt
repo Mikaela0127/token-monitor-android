@@ -29,6 +29,9 @@ class CredentialPolicyTest {
         assertFalse(CredentialPolicy.mayCarryCredential("GET", "https://hub.example.com/api/devices"))
         assertFalse(CredentialPolicy.mayCarryCredential("GET", "https://hub.example.com/api/subscriptions"))
         assertFalse(CredentialPolicy.mayCarryCredential("GET", "https://hub.example.com/"))
+        // Decoded '?' or '#' inside a segment: a decoding proxy could truncate the path.
+        assertFalse(CredentialPolicy.mayCarryCredential("GET", "https", "hub.example.com", listOf("api", "devices?x=", "api", "stats")))
+        assertFalse(CredentialPolicy.mayCarryCredential("GET", "https", "hub.example.com", listOf("api", "devices#", "api", "stats")))
     }
 
     @Test

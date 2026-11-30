@@ -32,6 +32,13 @@ class SecureStore(context: Context) {
         return secret.takeIf { preferences.getString(SECRET_URL_KEY, null) == url }
     }
 
+    /** The saved (url, secret) pair, or null if there is none or it was never bound. */
+    fun readBound(): Pair<String, String>? {
+        val url = preferences.getString(SECRET_URL_KEY, null)?.takeIf { it.isNotEmpty() } ?: return null
+        val secret = preferences.getString(SECRET_KEY, null)?.takeIf { it.isNotEmpty() } ?: return null
+        return url to secret
+    }
+
     /**
      * Builds 0.2.0 and earlier saved the secret without its URL. Bind it once to the URL
      * those builds saved alongside it, so an upgrade keeps working without re-entry.

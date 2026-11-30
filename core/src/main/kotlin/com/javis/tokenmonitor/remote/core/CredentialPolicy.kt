@@ -33,8 +33,9 @@ object CredentialPolicy {
         if (method != "GET") return false
         val segments = if (pathSegments.lastOrNull() == "") pathSegments.dropLast(1) else pathSegments
         // Anything that could be read as another path by a proxy or the hub is refused:
-        // empty, dot and encoded-separator segments.
-        if (segments.any { it.isEmpty() || it == "." || it == ".." || it.any { c -> c in "/\\;%" } || it.any(Char::isISOControl) }) {
+        // empty and dot segments, and encoded separators or query/fragment marks, which a
+        // decoding proxy would turn into a different path.
+        if (segments.any { it.isEmpty() || it == "." || it == ".." || it.any { c -> c in "/\\;%?#" } || it.any(Char::isISOControl) }) {
             return false
         }
         if (READ_ENDPOINTS.none { endpoint -> segments.size >= endpoint.size && segments.takeLast(endpoint.size) == endpoint }) {
