@@ -21,31 +21,6 @@ android {
         manifestPlaceholders["xiaomiAppId"] = (findProperty("XIAOMI_APP_ID") as String?).orEmpty()
     }
 
-    // Release signing comes only from the environment (TM_RELEASE_STORE_FILE, an absolute
-    // path to a PKCS12 keystore; TM_RELEASE_KEY_ALIAS; TM_RELEASE_STORE_PASSWORD). Without
-    // TM_RELEASE_STORE_FILE the release APK is left unsigned; debug builds keep the
-    // machine's debug key. The configuration cache would write the password to disk, so
-    // signing refuses to run with it.
-    val releaseStoreFile = System.getenv("TM_RELEASE_STORE_FILE")
-    signingConfigs {
-        if (!releaseStoreFile.isNullOrBlank()) {
-            if (gradle.startParameter.isConfigurationCacheRequested) {
-                throw GradleException("Release signing needs --no-configuration-cache.")
-            }
-            val releasePassword = System.getenv("TM_RELEASE_STORE_PASSWORD")?.takeIf { it.isNotBlank() }
-                ?: throw GradleException("TM_RELEASE_STORE_PASSWORD must be set with TM_RELEASE_STORE_FILE.")
-            val releaseAlias = System.getenv("TM_RELEASE_KEY_ALIAS")?.takeIf { it.isNotBlank() }
-                ?: throw GradleException("TM_RELEASE_KEY_ALIAS must be set with TM_RELEASE_STORE_FILE.")
-            create("release") {
-                storeFile = file(releaseStoreFile)
-                storeType = "pkcs12"
-                storePassword = releasePassword
-                keyAlias = releaseAlias
-                keyPassword = releasePassword
-            }
-        }
-    }
-
     buildTypes {
         debug {
             manifestPlaceholders["xiaomiDebug"] = "true"
@@ -53,7 +28,10 @@ android {
         release {
             isMinifyEnabled = false
             manifestPlaceholders["xiaomiDebug"] = "false"
-            signingConfig = signingConfigs.findByName("release")
+            // Left unsigned (app-release-unsigned.apk): android/scripts/build-release.sh
+            // signs it with the release key using apksigner, so no keystore password ever
+            // reaches Gradle, and no debug-signed APK ends up at the release path.
+            signingConfig = null
         }
     }
 
