@@ -8,6 +8,7 @@ import android.net.wifi.WifiManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import androidx.annotation.RequiresApi
 import com.javis.tokenmonitor.remote.core.DiscoveredHub
 import com.javis.tokenmonitor.remote.core.discoveryFromService
 import com.javis.tokenmonitor.remote.core.hubIdFromInstanceName
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.Executor
 
 /**
  * DNS-SD browser for `_tokenmonitor._tcp` hubs.
@@ -23,7 +25,9 @@ import java.nio.charset.StandardCharsets
  * Owns the [NsdManager] registration and the Wi-Fi multicast lock for as long as discovery runs.
  * [discoverOnce] is the bounded background variant: it never leaves the lock held (unless another
  * caller already owns a running discovery). Resolves are serialized because a concurrent
- * `resolveService` call fails with `FAILURE_ALREADY_ACTIVE`.
+ * `resolveService` call fails with `FAILURE_ALREADY_ACTIVE`. On API 34+ a resolve is a
+ * short-lived `ServiceInfoCallback` registration instead of the deprecated `resolveService`, kept
+ * under the same one-at-a-time token and timeout.
  */
 class LanDiscovery(context: Context) {
     private val appContext = context.applicationContext
@@ -44,12 +48,23 @@ class LanDiscovery(context: Context) {
     val running: StateFlow<Boolean> = _running.asStateFlow()
 
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    /**
+     * Runs API 34+ service info callbacks inline on NsdManager's own callback thread, where the
+     * DiscoveryListener and the legacy ResolveListener callbacks already arrive.
+     */
+    private val callbackExecutor = Executor(Runnable::run)
     private val lock = Any()
     private val discovered = LinkedHashMap<String, DiscoveredHub>()
     private val resolveQueue = ArrayDeque<NsdServiceInfo>()
     private var resolving = false
+    /** The in-flight resolve's token, or 0 when none is in flight. */
     private var resolveToken = 0L
+    /** Never reset, so a late callback or timeout of an earlier resolve can never match. */
+    private var lastResolveToken = 0L
     private var resolveTimeout: Runnable? = null
+    /** API 34+: the service info callback of the in-flight resolve, owned by [resolveToken]. */
+    private var resolveInfoCallback: NsdManager.ServiceInfoCallback? = null
     private var listener: NsdManager.DiscoveryListener? = null
 
     @Volatile
@@ -165,20 +180,20 @@ class LanDiscovery(context: Context) {
         }
         var token = 0L
         val next = synchronized(lock) {
-            if (listener !== source) {
-                resolving = false
-                return
-            }
+            // A stale source must not touch `resolving`: clearRegistered already reset it, and it
+            // may now belong to a newer discovery session.
+            if (listener !== source) return
             val info = resolveQueue.removeFirstOrNull() ?: run {
                 resolving = false
                 return
             }
-            resolveToken += 1
+            lastResolveToken += 1
+            resolveToken = lastResolveToken
             token = resolveToken
             info
         }
         val timeout = Runnable {
-            Log.w(TAG, "resolve timed out for ${next.serviceName}")
+            Log.w(TAG, "resolve timed out for ${logName(next.serviceName)}")
             finishResolve(source, token)
         }
         val scheduled = synchronized(lock) {
@@ -194,9 +209,24 @@ class LanDiscovery(context: Context) {
             return
         }
         mainHandler.postDelayed(timeout, RESOLVE_TIMEOUT_MS)
+        if (Build.VERSION.SDK_INT >= 34) {
+            resolveWithInfoCallback(nsd, next, source, token)
+        } else {
+            resolveLegacy(nsd, next, source, token)
+        }
+    }
+
+    /** API 26-33: the one-shot `resolveService`. */
+    @Suppress("DEPRECATION")
+    private fun resolveLegacy(
+        nsd: NsdManager,
+        next: NsdServiceInfo,
+        source: NsdManager.DiscoveryListener,
+        token: Long
+    ) {
         val resolveListener = object : NsdManager.ResolveListener {
             override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-                Log.d(TAG, "resolve failed for ${serviceInfo.serviceName}: $errorCode")
+                Log.d(TAG, "resolve failed for ${logName(serviceInfo.serviceName)}: $errorCode")
                 finishResolve(source, token)
             }
 
@@ -214,22 +244,109 @@ class LanDiscovery(context: Context) {
     }
 
     /**
+     * API 34+: registers a [NsdManager.ServiceInfoCallback] for [next]. It stays registered until
+     * [finishResolve] for [token] runs (first usable update, registration failure, loss, timeout)
+     * or discovery is cleared; whichever takes it out of [resolveInfoCallback] unregisters it.
+     */
+    @RequiresApi(34)
+    private fun resolveWithInfoCallback(
+        nsd: NsdManager,
+        next: NsdServiceInfo,
+        source: NsdManager.DiscoveryListener,
+        token: Long
+    ) {
+        val callback = object : NsdManager.ServiceInfoCallback {
+            override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) {
+                Log.d(TAG, "resolve failed for ${logName(next.serviceName)}: $errorCode")
+                finishResolve(source, token)
+            }
+
+            override fun onServiceUpdated(serviceInfo: NsdServiceInfo) {
+                // Updates can arrive before the address records; wait (bounded by the timeout)
+                // for one that can actually be connected to.
+                if (serviceInfo.port <= 0 || resolvedHost(serviceInfo).isEmpty()) return
+                // Unregistering is asynchronous; ignore updates for a resolve that has finished.
+                if (!isResolving(token)) return
+                handleResolved(serviceInfo, source)
+                finishResolve(source, token)
+            }
+
+            override fun onServiceLost() {
+                Log.d(TAG, "resolve lost for ${logName(next.serviceName)}")
+                finishResolve(source, token)
+            }
+
+            override fun onServiceInfoCallbackUnregistered() = Unit
+        }
+        // Publish ownership before registering: callbacks may arrive on another thread before
+        // registerServiceInfoCallback returns, and finishResolve must find the callback to remove.
+        val owned = synchronized(lock) {
+            if (resolveToken != token) {
+                false
+            } else {
+                resolveInfoCallback = callback
+                true
+            }
+        }
+        if (!owned) return
+        try {
+            nsd.registerServiceInfoCallback(next, callbackExecutor, callback)
+        } catch (error: Exception) {
+            Log.w(TAG, "registerServiceInfoCallback failed", error)
+            // finishResolve takes the callback out and unregisters it, in case registration got
+            // far enough to add it before throwing (an unregistered callback is ignored).
+            finishResolve(source, token)
+            return
+        }
+        // If the resolve already finished (or discovery was cleared) while registering, its
+        // unregister may have run before the registration existed; make sure none is left behind.
+        val stillOwned = synchronized(lock) { resolveInfoCallback === callback }
+        if (!stillOwned) unregisterInfoCallback(callback)
+    }
+
+    @RequiresApi(34)
+    private fun unregisterInfoCallback(callback: NsdManager.ServiceInfoCallback) {
+        try {
+            nsdManager?.unregisterServiceInfoCallback(callback)
+        } catch (error: IllegalArgumentException) {
+            // Not (or no longer) registered, e.g. after a registration failure.
+            Log.d(TAG, "service info callback was not registered")
+        } catch (error: Exception) {
+            Log.w(TAG, "unregisterServiceInfoCallback failed", error)
+        }
+    }
+
+    private fun releaseInfoCallback(callback: NsdManager.ServiceInfoCallback?) {
+        if (callback != null && Build.VERSION.SDK_INT >= 34) unregisterInfoCallback(callback)
+    }
+
+    private fun isResolving(token: Long): Boolean = synchronized(lock) { resolveToken == token }
+
+    /**
      * A resolve callback can be lost (known NsdManager behaviour); the timeout and the callback
      * both end up here, and the token makes the second call a no-op instead of starting a
      * concurrent resolve that would fail with FAILURE_ALREADY_ACTIVE.
+     *
+     * `resolving` stays true while the callback is unregistered and the next resolve starts, so
+     * [enqueueResolve] cannot start a second resolve in that gap; [resolveNext] clears it when
+     * the queue is empty.
      */
     private fun finishResolve(source: NsdManager.DiscoveryListener, token: Long) {
         var timeout: Runnable? = null
+        var infoCallback: NsdManager.ServiceInfoCallback? = null
         var current = false
         synchronized(lock) {
             if (resolveToken != token) return
             resolveToken = 0
-            resolving = false
+            current = listener === source
+            resolving = current
             timeout = resolveTimeout
             resolveTimeout = null
-            current = listener === source
+            infoCallback = resolveInfoCallback
+            resolveInfoCallback = null
         }
         timeout?.let(mainHandler::removeCallbacks)
+        releaseInfoCallback(infoCallback)
         if (!current) return
         resolveNext(source)
     }
@@ -267,6 +384,10 @@ class LanDiscovery(context: Context) {
         notify?.let { onHubDiscovered?.invoke(it) }
     }
 
+    /** Service names come from the network: keep control characters out of logcat. */
+    private fun logName(name: String?): String =
+        name.orEmpty().replace(CONTROL_CHARS, "?").take(LOG_NAME_MAX)
+
     /** API 34 deprecated `getHost()` in favour of `getHostAddresses()`; support both. */
     @Suppress("DEPRECATION")
     private fun resolvedHost(info: NsdServiceInfo): String {
@@ -298,6 +419,7 @@ class LanDiscovery(context: Context) {
 
     private fun clearRegistered(forceRelease: Boolean): NsdManager.DiscoveryListener? {
         var timeout: Runnable? = null
+        var infoCallback: NsdManager.ServiceInfoCallback? = null
         val current = synchronized(lock) {
             val registered = listener
             listener = null
@@ -306,9 +428,12 @@ class LanDiscovery(context: Context) {
             resolveToken = 0
             timeout = resolveTimeout
             resolveTimeout = null
+            infoCallback = resolveInfoCallback
+            resolveInfoCallback = null
             registered
         }
         timeout?.let(mainHandler::removeCallbacks)
+        releaseInfoCallback(infoCallback)
         if (forceRelease) releaseMulticastLock()
         _running.value = false
         return current
@@ -338,5 +463,7 @@ class LanDiscovery(context: Context) {
         const val LOCK_TAG = "tokenmonitor:mdns"
         const val EXPIRY_MS = 120_000L
         const val RESOLVE_TIMEOUT_MS = 5_000L
+        const val LOG_NAME_MAX = 80
+        val CONTROL_CHARS = Regex("\\p{Cntrl}")
     }
 }
