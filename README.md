@@ -130,6 +130,10 @@ copy fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` and needs an uninstall firs
 
 ## Changes since PR #1241
 
+- 0.4.1: the shared secret is no longer sent over plain http to one-word names or IP
+  addresses that end in a dot (these can resolve outside the local network), or to hub
+  paths with characters outside printable ASCII. LAN discovery uses the current Android
+  API on Android 14 and later. Traditional Chinese wording fixes.
 - 0.4.0: release builds signed with the project's release key instead of a debug key.
 - 0.3.0: the shared-secret limits described above.
 - 0.2.0: language picker, appearance setting, customizable Home limit cards with drag to
