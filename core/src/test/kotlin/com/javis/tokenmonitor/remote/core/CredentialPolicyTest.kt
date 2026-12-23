@@ -77,6 +77,11 @@ class CredentialPolicyTest {
         assertFalse(CredentialPolicy.isLocalHost("ai."))
         assertFalse(CredentialPolicy.isLocalHost("localhost."))
         assertFalse(CredentialPolicy.mayCarryCredential("GET", "http", "nas.", listOf("api", "stats")))
+        // An address with a trailing dot is not a literal: the resolver looks it up as a name.
+        assertFalse(CredentialPolicy.isLocalHost("192.168.1.1."))
+        assertFalse(CredentialPolicy.isLocalHost("127.0.0.1."))
+        assertFalse(CredentialPolicy.isLocalHost("::1."))
+        assertFalse(CredentialPolicy.isLocalHost("[fd00::1.]"))
         // A trailing dot after a multi-label local name is still accepted.
         assertTrue(CredentialPolicy.isLocalHost("studio-mac.local."))
         assertTrue(CredentialPolicy.isLocalHost("box.localhost."))

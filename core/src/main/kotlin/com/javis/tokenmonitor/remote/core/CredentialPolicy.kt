@@ -59,9 +59,11 @@ object CredentialPolicy {
         val hadTrailingDot = host.endsWith(".")
         host = host.removeSuffix(".")
         if (host.isEmpty() || host.endsWith(".")) return false
-        if (':' in host) return isLocalIpv6(host)
+        // An address with a trailing dot ("192.168.1.1.") is not a literal: the resolver
+        // looks it up as a name.
+        if (':' in host) return !hadTrailingDot && isLocalIpv6(host)
         val ipv4 = ipv4(host)
-        if (ipv4 != null) return isLocalIpv4(ipv4.first, ipv4.second)
+        if (ipv4 != null) return !hadTrailingDot && isLocalIpv4(ipv4.first, ipv4.second)
         // A name made only of digits and dots that is not a valid dotted quad (octal,
         // shorthand, decimal forms) is refused rather than guessed at.
         if (host.all { it.isDigit() || it == '.' }) return false

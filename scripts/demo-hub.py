@@ -14,7 +14,7 @@ import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-SAMPLE = json.loads((pathlib.Path(__file__).with_name("demo-hub-sample.json")).read_text())
+SAMPLE = json.loads((pathlib.Path(__file__).with_name("demo-hub-sample.json")).read_text(encoding="utf-8"))
 
 
 def shift_months(month: str, by: int) -> str:
