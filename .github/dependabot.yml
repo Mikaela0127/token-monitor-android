@@ -1,0 +1,11 @@
+# Keeps the SHA-pinned actions in .github/workflows current: Dependabot opens a pull
+# request with the new commit SHA and version comment, and CI runs on it.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
