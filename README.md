@@ -21,9 +21,9 @@ hub.
 
 | Home | Tools | Models | Analysis |
 |---|---|---|---|
-| <img src="docs/device-screenshots/01-home.png" width="180" alt="Home"> | <img src="docs/device-screenshots/02-tools.png" width="180" alt="Tools"> | <img src="docs/device-screenshots/03-models.png" width="180" alt="Models"> | <img src="docs/device-screenshots/04-analysis.png" width="180" alt="Analysis"> |
+| <img src="docs/device-screenshots/01-home.jpg" width="180" alt="Home"> | <img src="docs/device-screenshots/02-tools.jpg" width="180" alt="Tools"> | <img src="docs/device-screenshots/03-models.jpg" width="180" alt="Models"> | <img src="docs/device-screenshots/04-analysis.jpg" width="180" alt="Analysis"> |
 
-Screenshots by [@1010628593](https://github.com/1010628593) from the original pull request, [PR #1241](https://github.com/Javis603/token-monitor/pull/1241) (HyperOS).
+Screenshots use sample data from `scripts/demo-hub.py`, not real usage.
 
 ## Install
 

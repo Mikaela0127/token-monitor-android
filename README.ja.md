@@ -14,9 +14,9 @@
 
 | ホーム | ツール | モデル | 分析 |
 |---|---|---|---|
-| <img src="docs/device-screenshots/01-home.png" width="180" alt="ホーム"> | <img src="docs/device-screenshots/02-tools.png" width="180" alt="ツール"> | <img src="docs/device-screenshots/03-models.png" width="180" alt="モデル"> | <img src="docs/device-screenshots/04-analysis.png" width="180" alt="分析"> |
+| <img src="docs/device-screenshots/01-home.jpg" width="180" alt="ホーム"> | <img src="docs/device-screenshots/02-tools.jpg" width="180" alt="ツール"> | <img src="docs/device-screenshots/03-models.jpg" width="180" alt="モデル"> | <img src="docs/device-screenshots/04-analysis.jpg" width="180" alt="分析"> |
 
-スクリーンショットは [@1010628593](https://github.com/1010628593) による元の [PR #1241](https://github.com/Javis603/token-monitor/pull/1241) のものです（HyperOS）。
+スクリーンショットは `scripts/demo-hub.py` のサンプルデータで、実際の使用量ではありません。
 
 ## インストール
 

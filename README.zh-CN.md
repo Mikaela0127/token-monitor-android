@@ -14,9 +14,9 @@
 
 | 主页 | 工具 | 模型 | 分析 |
 |---|---|---|---|
-| <img src="docs/device-screenshots/01-home.png" width="180" alt="主页"> | <img src="docs/device-screenshots/02-tools.png" width="180" alt="工具"> | <img src="docs/device-screenshots/03-models.png" width="180" alt="模型"> | <img src="docs/device-screenshots/04-analysis.png" width="180" alt="分析"> |
+| <img src="docs/device-screenshots/01-home.jpg" width="180" alt="主页"> | <img src="docs/device-screenshots/02-tools.jpg" width="180" alt="工具"> | <img src="docs/device-screenshots/03-models.jpg" width="180" alt="模型"> | <img src="docs/device-screenshots/04-analysis.jpg" width="180" alt="分析"> |
 
-截图由 [@1010628593](https://github.com/1010628593) 拍摄，来自原始 [PR #1241](https://github.com/Javis603/token-monitor/pull/1241)（HyperOS）。
+截图使用 `scripts/demo-hub.py` 提供的示例数据，并非真实用量。
 
 ## 安装
 
