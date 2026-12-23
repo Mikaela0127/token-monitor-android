@@ -4,6 +4,8 @@
 
 [![CI](https://github.com/Mikaela0127/token-monitor-android/actions/workflows/ci.yml/badge.svg)](https://github.com/Mikaela0127/token-monitor-android/actions/workflows/ci.yml)
 
+> ⭐ 役に立ったら、リポジトリに Star をお願いします。ほかの人が見つけやすくなります。
+
 [Token Monitor](https://github.com/Javis603/token-monitor) の Hub が集めたデータを表示する Android アプリです。今日・今月・累計のトークン使用量とコストをツール別・モデル別に、さらに各プランの上限を、スマートフォンとホーム画面のウィジェットで確認できます。
 
 スマートフォンは読み取るだけです。使用量を自分では収集せず、数値はすべてお使いの Hub から取得します。

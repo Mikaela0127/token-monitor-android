@@ -4,6 +4,8 @@
 
 [![CI](https://github.com/Mikaela0127/token-monitor-android/actions/workflows/ci.yml/badge.svg)](https://github.com/Mikaela0127/token-monitor-android/actions/workflows/ci.yml)
 
+> ⭐ 如果覺得有用，請幫這個儲存庫點個 Star，讓更多人看到它。
+
 一個 Android 應用程式，顯示 [Token Monitor](https://github.com/Javis603/token-monitor) Hub 收集到的資料：今日、本月與累計的 token 用量和費用，依工具與模型細分，以及各方案的額度，在手機上和桌面小工具裡都能看。
 
 手機只讀取資料，本身不收集任何用量，數字都從你的 Hub 取得。

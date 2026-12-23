@@ -4,6 +4,8 @@
 
 [![CI](https://github.com/Mikaela0127/token-monitor-android/actions/workflows/ci.yml/badge.svg)](https://github.com/Mikaela0127/token-monitor-android/actions/workflows/ci.yml)
 
+> ⭐ If this app is useful to you, please star the repository. It helps others find it.
+
 An Android app that shows what a [Token Monitor](https://github.com/Javis603/token-monitor)
 hub has collected: token usage and cost for today, this month and in total, broken down
 by tool and model, plus your plan limits, on the phone and in home-screen widgets.
