@@ -16,8 +16,8 @@ android {
         applicationId = "com.javis.tokenmonitor.remote"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.4.1"
         manifestPlaceholders["xiaomiAppId"] = (findProperty("XIAOMI_APP_ID") as String?).orEmpty()
     }
 
