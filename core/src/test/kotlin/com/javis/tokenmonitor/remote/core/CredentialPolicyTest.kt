@@ -71,6 +71,33 @@ class CredentialPolicyTest {
     }
 
     @Test
+    fun singleLabelWithTrailingDotIsNotLocal() {
+        // "nas." is fully qualified: it skips the search domains and goes to public DNS.
+        assertFalse(CredentialPolicy.isLocalHost("nas."))
+        assertFalse(CredentialPolicy.isLocalHost("ai."))
+        assertFalse(CredentialPolicy.isLocalHost("localhost."))
+        assertFalse(CredentialPolicy.mayCarryCredential("GET", "http", "nas.", listOf("api", "stats")))
+        // A trailing dot after a multi-label local name is still accepted.
+        assertTrue(CredentialPolicy.isLocalHost("studio-mac.local."))
+        assertTrue(CredentialPolicy.isLocalHost("box.localhost."))
+    }
+
+    @Test
+    fun pathSegmentsMustBePrintableAscii() {
+        fun carries(vararg segments: String) =
+            CredentialPolicy.mayCarryCredential("GET", "https", "hub.example.com", segments.toList())
+        assertTrue(carries("tm-1_x~", "api", "stats"))
+        // Look-alikes a normalizing proxy could turn into "?" or "/".
+        assertFalse(carries("api\uFF1Fx", "api", "stats"))
+        assertFalse(carries("a\uFF0Fb", "api", "stats"))
+        assertFalse(carries("caf\u00E9", "api", "stats"))
+        assertFalse(carries("a b", "api", "stats"))
+        assertFalse(carries("a\u0000b", "api", "stats"))
+        assertFalse(carries("a\u007Fb", "api", "stats"))
+        assertFalse(carries("a\u0085b", "api", "stats"))
+    }
+
+    @Test
     fun connectedAddressCheck() {
         fun local(host: String) = CredentialPolicy.isLocalAddress(java.net.InetAddress.getByName(host).address)
         assertTrue(local("192.168.1.5"))

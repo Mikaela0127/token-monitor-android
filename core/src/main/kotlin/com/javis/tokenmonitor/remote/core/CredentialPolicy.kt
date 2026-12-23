@@ -33,9 +33,11 @@ object CredentialPolicy {
         if (method != "GET") return false
         val segments = if (pathSegments.lastOrNull() == "") pathSegments.dropLast(1) else pathSegments
         // Anything that could be read as another path by a proxy or the hub is refused:
-        // empty and dot segments, and encoded separators or query/fragment marks, which a
-        // decoding proxy would turn into a different path.
-        if (segments.any { it.isEmpty() || it == "." || it == ".." || it.any { c -> c in "/\\;%?#" } || it.any(Char::isISOControl) }) {
+        // empty and dot segments, encoded separators or query/fragment marks, which a
+        // decoding proxy would turn into a different path, and anything outside printable
+        // ASCII without space (0x21-0x7E): control characters and look-alikes such as a
+        // fullwidth "？" or "／" that a normalizing proxy could turn into a separator.
+        if (segments.any { it.isEmpty() || it == "." || it == ".." || it.any { c -> c !in '\u0021'..'\u007e' || c in "/\\;%?#" } }) {
             return false
         }
         if (READ_ENDPOINTS.none { endpoint -> segments.size >= endpoint.size && segments.takeLast(endpoint.size) == endpoint }) {
@@ -54,6 +56,7 @@ object CredentialPolicy {
     fun isLocalHost(rawHost: String): Boolean {
         var host = rawHost.lowercase().removePrefix("[").removeSuffix("]")
         // One trailing dot is a fully qualified name; more is malformed.
+        val hadTrailingDot = host.endsWith(".")
         host = host.removeSuffix(".")
         if (host.isEmpty() || host.endsWith(".")) return false
         if (':' in host) return isLocalIpv6(host)
@@ -64,6 +67,10 @@ object CredentialPolicy {
         if (host.all { it.isDigit() || it == '.' }) return false
         // The resolver also reads hex numbers ("0x08080808" is 8.8.8.8), whole or per part.
         if (host.split('.').any { it.startsWith("0x") }) return false
+        // A single label with a trailing dot ("nas.", "ai.", "localhost.") is a fully
+        // qualified top-level name: it skips the search domains and goes to public DNS,
+        // where some top-level domains answer.
+        if (hadTrailingDot && '.' !in host) return false
         if (host == "localhost" || host.endsWith(".localhost")) return true
         // A single-label name (http://nas:17321) only resolves through the local network.
         if ('.' !in host) return host.all { it.isLetterOrDigit() || it == '-' }
