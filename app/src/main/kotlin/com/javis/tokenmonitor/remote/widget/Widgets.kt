@@ -13,6 +13,7 @@ import android.util.TypedValue
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,6 +30,7 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
+import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
@@ -41,7 +43,6 @@ import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
 import com.javis.tokenmonitor.remote.MainActivity
 import com.javis.tokenmonitor.remote.R
 import com.javis.tokenmonitor.remote.core.ClientUsage
@@ -58,10 +59,11 @@ import kotlin.math.roundToInt
 
 private const val MIUI_APPWIDGET_UPDATE = "miui.appwidget.action.APPWIDGET_UPDATE"
 
-private val TitleColor = ColorProvider(R.color.widget_secondary)
-private val PrimaryColor = ColorProvider(R.color.widget_primary)
-private val AccentColor = ColorProvider(R.color.widget_accent)
-private val WarnColor = ColorProvider(R.color.widget_warn)
+// TitleColor matches widget_secondary in colors.xml, which the loading layout uses.
+private val TitleColor = ColorProvider(day = Color(0x66000000), night = Color(0x66FFFFFF))
+private val PrimaryColor = ColorProvider(day = Color(0xFF000000), night = Color(0xFFFFFFFF))
+private val AccentColor = ColorProvider(day = Color(0xFF15803D), night = Color(0xFF22C55E))
+private val WarnColor = ColorProvider(day = Color(0xFFB45309), night = Color(0xFFFBBF24))
 
 enum class WidgetShape {
     Narrow,

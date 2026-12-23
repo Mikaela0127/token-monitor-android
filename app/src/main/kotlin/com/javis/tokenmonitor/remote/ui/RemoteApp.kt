@@ -388,7 +388,7 @@ private fun BoxScope.GlassRefreshIndicator(state: PullToRefreshState, refreshing
         }
     }
     val arc = LocalGraphiteExtraColors.current.chartPrimary
-        SoftGlass(
+    SoftGlass(
         Modifier
             .align(Alignment.TopCenter)
             .offset(y = top + 8.dp + 28.dp * travel)
