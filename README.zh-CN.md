@@ -1,10 +1,10 @@
 [English](README.md) | **简体中文** | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md)
 
+[![点个 Star 支持](https://img.shields.io/badge/%E7%82%B9%E4%B8%AA_Star_%E6%94%AF%E6%8C%81-f0b429?style=for-the-badge&logo=github&logoColor=1f2328)](https://github.com/Mikaela0127/token-monitor-android)
+
 # Token Monitor Viewer for Android（非官方）
 
 [![CI](https://github.com/Mikaela0127/token-monitor-android/actions/workflows/ci.yml/badge.svg)](https://github.com/Mikaela0127/token-monitor-android/actions/workflows/ci.yml)
-
-> ⭐ 如果觉得有用，请给这个仓库点个 Star，让更多人看到它。
 
 一个 Android 应用，显示 [Token Monitor](https://github.com/Javis603/token-monitor) Hub 收集到的数据：今日、本月和累计的 token 用量与成本，按工具和模型细分，以及各套餐的额度，在手机上和桌面小部件里都能看。
 

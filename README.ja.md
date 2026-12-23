@@ -1,10 +1,10 @@
 [English](README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | **日本語**
 
+[![Star で応援](https://img.shields.io/badge/Star_%E3%81%A7%E5%BF%9C%E6%8F%B4-f0b429?style=for-the-badge&logo=github&logoColor=1f2328)](https://github.com/Mikaela0127/token-monitor-android)
+
 # Token Monitor Viewer for Android（非公式）
 
 [![CI](https://github.com/Mikaela0127/token-monitor-android/actions/workflows/ci.yml/badge.svg)](https://github.com/Mikaela0127/token-monitor-android/actions/workflows/ci.yml)
-
-> ⭐ 役に立ったら、リポジトリに Star をお願いします。ほかの人が見つけやすくなります。
 
 [Token Monitor](https://github.com/Javis603/token-monitor) の Hub が集めたデータを表示する Android アプリです。今日・今月・累計のトークン使用量とコストをツール別・モデル別に、さらに各プランの上限を、スマートフォンとホーム画面のウィジェットで確認できます。
 

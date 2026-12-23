@@ -1,10 +1,10 @@
 **English** | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md)
 
+[![Star this project](https://img.shields.io/badge/Star_this_project-f0b429?style=for-the-badge&logo=github&logoColor=1f2328)](https://github.com/Mikaela0127/token-monitor-android)
+
 # Token Monitor Viewer for Android (unofficial)
 
 [![CI](https://github.com/Mikaela0127/token-monitor-android/actions/workflows/ci.yml/badge.svg)](https://github.com/Mikaela0127/token-monitor-android/actions/workflows/ci.yml)
-
-> ⭐ If this app is useful to you, please star the repository. It helps others find it.
 
 An Android app that shows what a [Token Monitor](https://github.com/Javis603/token-monitor)
 hub has collected: token usage and cost for today, this month and in total, broken down
