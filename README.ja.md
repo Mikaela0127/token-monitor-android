@@ -2,6 +2,8 @@
 
 # Token Monitor Viewer for Android（非公式）
 
+[![CI](https://github.com/Mikaela0127/token-monitor-android/actions/workflows/ci.yml/badge.svg)](https://github.com/Mikaela0127/token-monitor-android/actions/workflows/ci.yml)
+
 [Token Monitor](https://github.com/Javis603/token-monitor) の Hub が集めたデータを表示する Android アプリです。今日・今月・累計のトークン使用量とコストをツール別・モデル別に、さらに各プランの上限を、スマートフォンとホーム画面のウィジェットで確認できます。
 
 スマートフォンは読み取るだけです。使用量を自分では収集せず、数値はすべてお使いの Hub から取得します。
@@ -12,7 +14,7 @@
 |---|---|---|---|
 | <img src="docs/device-screenshots/01-home.png" width="180" alt="ホーム"> | <img src="docs/device-screenshots/02-tools.png" width="180" alt="ツール"> | <img src="docs/device-screenshots/03-models.png" width="180" alt="モデル"> | <img src="docs/device-screenshots/04-analysis.png" width="180" alt="分析"> |
 
-スクリーンショットは元の PR のものです（HyperOS）。
+スクリーンショットは [@1010628593](https://github.com/1010628593) による元の [PR #1241](https://github.com/Javis603/token-monitor/pull/1241) のものです（HyperOS）。
 
 ## インストール
 

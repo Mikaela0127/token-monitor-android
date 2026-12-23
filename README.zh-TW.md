@@ -2,6 +2,8 @@
 
 # Token Monitor Viewer for Android（非官方）
 
+[![CI](https://github.com/Mikaela0127/token-monitor-android/actions/workflows/ci.yml/badge.svg)](https://github.com/Mikaela0127/token-monitor-android/actions/workflows/ci.yml)
+
 一個 Android 應用程式，顯示 [Token Monitor](https://github.com/Javis603/token-monitor) Hub 收集到的資料：今日、本月與累計的 token 用量和費用，依工具與模型細分，以及各方案的額度，在手機上和桌面小工具裡都能看。
 
 手機只讀取資料，本身不收集任何用量，數字都從你的 Hub 取得。
@@ -12,7 +14,7 @@
 |---|---|---|---|
 | <img src="docs/device-screenshots/01-home.png" width="180" alt="主頁"> | <img src="docs/device-screenshots/02-tools.png" width="180" alt="工具"> | <img src="docs/device-screenshots/03-models.png" width="180" alt="模型"> | <img src="docs/device-screenshots/04-analysis.png" width="180" alt="分析"> |
 
-截圖取自原始 PR（HyperOS）。
+截圖由 [@1010628593](https://github.com/1010628593) 拍攝，取自原始 [PR #1241](https://github.com/Javis603/token-monitor/pull/1241)（HyperOS）。
 
 ## 安裝
 

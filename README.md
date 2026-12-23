@@ -2,6 +2,8 @@
 
 # Token Monitor Viewer for Android (unofficial)
 
+[![CI](https://github.com/Mikaela0127/token-monitor-android/actions/workflows/ci.yml/badge.svg)](https://github.com/Mikaela0127/token-monitor-android/actions/workflows/ci.yml)
+
 An Android app that shows what a [Token Monitor](https://github.com/Javis603/token-monitor)
 hub has collected: token usage and cost for today, this month and in total, broken down
 by tool and model, plus your plan limits, on the phone and in home-screen widgets.
@@ -19,7 +21,7 @@ hub.
 |---|---|---|---|
 | <img src="docs/device-screenshots/01-home.png" width="180" alt="Home"> | <img src="docs/device-screenshots/02-tools.png" width="180" alt="Tools"> | <img src="docs/device-screenshots/03-models.png" width="180" alt="Models"> | <img src="docs/device-screenshots/04-analysis.png" width="180" alt="Analysis"> |
 
-Screenshots from the original pull request (HyperOS).
+Screenshots by [@1010628593](https://github.com/1010628593) from the original pull request, [PR #1241](https://github.com/Javis603/token-monitor/pull/1241) (HyperOS).
 
 ## Install
 
